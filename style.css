@@ -43,7 +43,7 @@ a { color: inherit; text-decoration: none; }
 main { width: min(1056px, calc(100% - 48px)); margin: 0 auto; }
 .page-view { min-height: 500px; }
 .search-section { padding: 32px 0 24px; border-bottom: 1px solid var(--line); }
-.eyebrow, .welcome-index, .metric-label, .section-kicker, .profile-topline, .chart-legend, .site-footer, .profile-footer, th, .search-meta, .welcome-foot, .mini-chart-label, .mini-chart-years { font-family: var(--mono); font-size: 10px; letter-spacing: 0; }
+.eyebrow, .welcome-index, .section-kicker, .chart-legend, .site-footer, .profile-footer, th, .search-meta, .welcome-foot, .mini-chart-label, .mini-chart-years { font-family: var(--mono); font-size: 10px; letter-spacing: 0; }
 .eyebrow { display: flex; align-items: center; gap: 10px; color: var(--green); }
 .eyebrow-line { width: 22px; height: 1px; background: var(--green); }
 .search-heading-row { display: flex; align-items: end; justify-content: space-between; margin-top: 21px; }
@@ -93,28 +93,8 @@ h1 span { color: var(--green); }
 
 .profile { padding-top: 30px; animation: appear .35s ease both; }
 @keyframes appear { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
-.profile-topline { display: flex; justify-content: space-between; color: var(--muted); font-size: 9px; }
-.profile-updated { color: #9aa49e; }
-.profile-header { min-height: 112px; display: flex; align-items: center; gap: 18px; padding: 20px 0; border-bottom: 1px solid var(--line); }
-.avatar-wrap { width: 66px; height: 66px; position: relative; flex: 0 0 auto; overflow: hidden; border-radius: 4px; background: #dce8df; }
-.avatar { width: 100%; height: 100%; display: block; object-fit: cover; }
-.avatar-fallback { position: absolute; inset: 0; display: grid; place-items: center; background: #dce8df; color: var(--green); font-family: var(--mono); font-size: 19px; }
-.identity { min-width: 0; }
-.handle-line { display: flex; align-items: center; gap: 10px; }
-.handle-line h2 { overflow: hidden; margin: 0; text-overflow: ellipsis; font-size: 24px; letter-spacing: 0; }
-.handle-line a { color: var(--green); font-size: 17px; }
-.rank-line { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--muted); font-size: 11px; }
-.rank-dot { width: 7px; height: 7px; border-radius: 50%; background: #9aa49e; }
-.identity-divider { width: 1px; height: 12px; background: var(--line); }
-.current-rating { display: flex; flex-direction: column; align-items: end; gap: 2px; margin-left: auto; }
-.metric-label { color: var(--muted); font-size: 9px; }
-.current-rating strong { font-family: var(--mono); font-size: 30px; font-weight: 500; line-height: 1.15; }
-.rating-caption { color: var(--muted); font-size: 10px; }
-.stat-strip { display: grid; grid-template-columns: repeat(4, 1fr); padding: 20px 0 26px; border-bottom: 1px solid var(--line); }
-.stat { min-width: 0; display: flex; flex-direction: column; gap: 5px; padding: 0 20px; border-left: 1px solid var(--line); }
-.stat:first-child { padding-left: 0; border-left: 0; }
-.stat strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: 19px; font-weight: 500; }
-.stat-detail { min-height: 13px; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; font-size: 10px; }
+.virtual-handle { padding: 24px 0 8px; }
+.virtual-handle h2 { margin: 5px 0 0; color: var(--ink); font-size: 22px; }
 .section-heading { display: flex; align-items: end; justify-content: space-between; margin: 30px 0 13px; }
 .section-kicker { color: var(--green); font-size: 9px; }
 .section-heading h2 { margin: 5px 0 0; font-size: 21px; font-weight: 700; letter-spacing: 0; }
@@ -209,16 +189,6 @@ td a:hover { text-decoration: underline; }
 	.archive-toolbar { flex-wrap: wrap; padding: 12px 0; }
 	.archive-search { width: 100%; }
 	.archive-count { width: 100%; margin: 0; }
-	.profile-header { gap: 12px; }
-	.avatar-wrap { width: 52px; height: 52px; }
-	.handle-line h2 { max-width: 180px; font-size: 19px; }
-	.rank-line { gap: 6px; font-size: 9px; }
-	.current-rating strong { font-size: 25px; }
-	.current-rating .metric-label { font-size: 8px; }
-	.stat-strip { grid-template-columns: repeat(2, 1fr); row-gap: 17px; padding: 17px 0 20px; }
-	.stat { padding: 0 12px; }
-	.stat:nth-child(odd) { padding-left: 0; border-left: 0; }
-	.stat strong { font-size: 17px; }
 	.section-heading { margin-top: 26px; }
 	.section-heading h2 { font-size: 19px; }
 	.section-detail { max-width: 130px; font-size: 8px; text-align: right; }

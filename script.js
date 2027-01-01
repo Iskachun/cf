@@ -18,7 +18,6 @@ const archiveYear = document.querySelector("#archive-year");
 let activeVirtualRecords = [];
 let divisionOneContests = null;
 
-const archiveStart = Date.UTC(2016, 0, 1) / 1000;
 const archiveEnd = Date.UTC(2024, 0, 1) / 1000;
 const virtualRatingStart = 1500;
 const virtualSubmissionPageSize = 10000;
@@ -142,9 +141,11 @@ async function loadDivisionOneContests() {
 	try {
 		const contests = await getApiResult("contest.list", { gym: "false" });
 		divisionOneContests = contests
-			.filter((contest) => contest.startTimeSeconds >= archiveStart && contest.startTimeSeconds < archiveEnd && isDivisionOneContest(contest))
+			.filter((contest) => contest.startTimeSeconds < archiveEnd && isDivisionOneContest(contest))
 			.sort((first, second) => second.startTimeSeconds - first.startTimeSeconds);
-		for (let year = 2016; year <= 2023; year++) {
+		const years = [...new Set(divisionOneContests.map((contest) => new Date(contest.startTimeSeconds * 1000).getUTCFullYear()))]
+			.sort((first, second) => second - first);
+		for (const year of years) {
 			const option = document.createElement("option");
 			option.value = String(year);
 			option.textContent = String(year);
@@ -172,49 +173,13 @@ function setMessage(text, kind = "error") {
 	message.dataset.kind = kind;
 }
 
-function renderProfile(user, ratings, secondaryErrors) {
-	const rank = user.rank || "unrated";
-	const currentRating = Number.isFinite(user.rating) ? user.rating : null;
-	const maxRating = Number.isFinite(user.maxRating) ? user.maxRating : null;
-	const rankDot = document.querySelector(".rank-dot");
-	const avatar = document.querySelector("#profile-avatar");
-	const avatarFallback = document.querySelector("#avatar-fallback");
-	const profileLink = document.querySelector("#profile-link");
-
-	document.querySelector("#profile-handle").textContent = user.handle;
-	document.querySelector("#profile-rank").textContent = rank;
-	document.querySelector("#profile-city").textContent = [user.city, user.country].filter(Boolean).join(", ") || "Codeforces member";
-	document.querySelector("#profile-rating").textContent = currentRating ?? "Unrated";
-	document.querySelector("#rating-caption").textContent = currentRating === null ? "No rated contests" : rank;
-	document.querySelector("#profile-max-rating").textContent = maxRating ?? "-";
-	document.querySelector("#profile-max-rank").textContent = user.maxRank ? `peak ${user.maxRank}` : "peak rank";
-	document.querySelector("#profile-contest-count").textContent = ratings.length.toLocaleString();
-	document.querySelector("#profile-contribution").textContent = Number(user.contribution || 0).toLocaleString();
-	document.querySelector("#profile-registered").textContent = user.registrationTimeSeconds ? formatDate(user.registrationTimeSeconds, { year: "numeric" }) : "-";
-	document.querySelector("#profile-updated").textContent = `UPDATED ${new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date())}`;
-
-	rankDot.style.backgroundColor = colorForRating(currentRating ?? 0);
-	document.querySelector("#profile-rank").style.color = colorForRating(currentRating ?? 0);
-	document.querySelector("#profile-rating").style.color = colorForRating(currentRating ?? 0);
-	document.querySelector("#profile-max-rating").style.color = colorForRating(maxRating ?? 0);
-	profileLink.href = `https://codeforces.com/profile/${encodeURIComponent(user.handle)}`;
-	avatar.alt = `${user.handle} profile photo`;
-	avatar.onerror = () => {
-		avatar.hidden = true;
-		avatar.alt = "";
-		avatarFallback.hidden = false;
-	};
-	avatarFallback.textContent = user.handle.slice(0, 2).toUpperCase();
-	avatarFallback.hidden = Boolean(user.titlePhoto);
-	avatar.hidden = !user.titlePhoto;
-	if (user.titlePhoto) avatar.src = user.titlePhoto;
-
+function renderProfile(handle) {
+	document.querySelector("#profile-handle").textContent = handle;
 	welcomePanel.hidden = true;
 	profilePanel.hidden = false;
-	renderVirtualRating(user.handle, loadVirtualRecords(user.handle), "Scanning full submission history...");
-	syncVirtualRating(user.handle);
-	if (secondaryErrors.length) setMessage(`Profile loaded, but ${secondaryErrors.join(" and ")} could not be fetched.`, "info");
-	else setMessage("");
+	renderVirtualRating(handle, loadVirtualRecords(handle), "Scanning full submission history...");
+	syncVirtualRating(handle);
+	setMessage("");
 }
 
 function virtualStorageKey(handle) {
@@ -240,7 +205,7 @@ function saveVirtualRecords(handle, records) {
 }
 
 function virtualCheckpointKey(handle) {
-	return `cf-scope-virtual-checkpoint:${handle.toLocaleLowerCase()}`;
+	return `cf-scope-virtual-checkpoint:v2:${handle.toLocaleLowerCase()}`;
 }
 
 function loadVirtualCheckpoint(handle) {
@@ -316,7 +281,7 @@ function renderVirtualRating(handle, records, statusText) {
 	const tableEmpty = document.querySelector("#virtual-result-empty");
 	const currentRatingElement = document.querySelector("#virtual-current-rating");
 	const rankNameElement = document.querySelector("#virtual-rank-name");
-	const ordered = [...records].sort((first, second) => first.startedAt - second.startedAt || first.id.localeCompare(second.id));
+	const ordered = recalculateVirtualRatings([...records].sort((first, second) => first.startedAt - second.startedAt || first.id.localeCompare(second.id)));
 	activeVirtualRecords = ordered;
 	const currentRating = ordered.length ? ordered[ordered.length - 1].ratingAfter : virtualRatingStart;
 	const currentRank = rankForRating(currentRating);
@@ -340,6 +305,7 @@ function renderVirtualRating(handle, records, statusText) {
 			: escapeHtml(record.unavailableReason || "Unavailable");
 		return `<tr>
 			<td><a href="${contestUrl}" target="_blank" rel="noreferrer">${escapeHtml(record.contestName)}</a></td>
+			<td>${escapeHtml(record.contestDate || "-")}</td>
 			<td>${new Date(record.startedAt * 1000).toISOString().slice(0, 10)}</td>
 			<td>${record.solved} / ${record.problemCount ?? "-"}</td>
 			<td>${record.estimatedRank?.toLocaleString() ?? "-"}</td>
@@ -578,22 +544,36 @@ async function syncVirtualRating(handle) {
 		renderVirtualRating(handle, records, "Found virtual submissions; checking contest results...");
 		const contests = await getApiResult("contest.list", { gym: "false" });
 		const eligibleContests = new Map(contests
-			.filter((contest) => contest.phase === "FINISHED" && isDivisionOneContest(contest))
+			.filter((contest) => contest.phase === "FINISHED" && contest.startTimeSeconds < archiveEnd && isDivisionOneContest(contest))
 			.map((contest) => [contest.id, contest]));
+		const eligibleIds = new Set(eligibleContests.keys());
+		const previousRecordCount = records.length;
+		records = records.filter((record) => eligibleIds.has(Number(record.contestId)));
+		if (records.length !== previousRecordCount) {
+			records = recalculateVirtualRatings(records);
+			saveVirtualRecords(handle, records);
+		}
 		const matchingRuns = [...runs.values()].filter((run) => eligibleContests.has(Number(run.contestId)));
 		const virtualSubmissionCount = matchingRuns.reduce((count, run) => count + run.submissions.length, 0);
 		if (!matchingRuns.length) {
-			renderVirtualRating(handle, records, `Scanned ${scannedCount.toLocaleString()} submissions; found no finished Div. 1 virtual runs.`);
+			renderVirtualRating(handle, records, `Scanned ${scannedCount.toLocaleString()} submissions; found no finished Div. 1 virtual runs before 2024.`);
 			return;
 		}
 		let added = 0;
 		let unavailable = 0;
 		for (const [runIndex, run] of matchingRuns.entries()) {
-			renderVirtualRating(handle, records, `Estimating Div. 1 runs · ${runIndex + 1} of ${matchingRuns.length}...`);
+			document.querySelector("#virtual-sync-status").textContent = `Estimating Div. 1 runs · ${runIndex + 1} of ${matchingRuns.length}...`;
 			const contest = eligibleContests.get(Number(run.contestId));
+			const contestDate = new Date(contest.startTimeSeconds * 1000).toISOString().slice(0, 10);
 			const lastSubmission = Math.max(...run.submissions.map((submission) => submission.creationTimeSeconds));
 			const existing = records.find((record) => record.id === run.id);
-			if (existing && existing.lastSubmission >= lastSubmission) continue;
+			if (existing && existing.lastSubmission >= lastSubmission) {
+				if (!existing.contestDate) {
+					existing.contestDate = contestDate;
+					added++;
+				}
+				if (Number.isFinite(existing.performance) || existing.unavailableReason === "unrated contest") continue;
+			}
 			try {
 				const [standingsResult, ratingChangesResult] = await Promise.allSettled([
 					getApiResult("contest.standings", { contestId: String(run.contestId) }),
@@ -613,6 +593,7 @@ async function syncVirtualRating(handle) {
 					id: run.id,
 					contestId: run.contestId,
 					contestName: contest.name,
+					contestDate,
 					startedAt: run.startedAt || Math.floor(run.submissions[0].creationTimeSeconds),
 					lastSubmission,
 					solved: runSummary.solved,
@@ -632,6 +613,7 @@ async function syncVirtualRating(handle) {
 					id: run.id,
 					contestId: run.contestId,
 					contestName: contest.name,
+					contestDate,
 					startedAt: run.startedAt || Math.floor(run.submissions[0].creationTimeSeconds),
 					lastSubmission,
 					solved: runSummary.solved,
@@ -649,11 +631,11 @@ async function syncVirtualRating(handle) {
 		}
 		records = recalculateVirtualRatings(records);
 		const saved = saveVirtualRecords(handle, records);
-		const statusText = `Scanned ${scannedCount.toLocaleString()} submissions; found ${matchingRuns.length} Div. 1 runs from ${virtualSubmissionCount.toLocaleString()} submissions. ${added} updated; ${unavailable} without an estimate.`;
+		const statusText = `Scanned ${scannedCount.toLocaleString()} submissions; found ${matchingRuns.length} Div. 1 runs before 2024 from ${virtualSubmissionCount.toLocaleString()} submissions. ${added} updated; ${unavailable} without an estimate.`;
 		renderVirtualRating(handle, records, saved ? statusText : `${statusText} Browser storage is unavailable.`);
 	} catch (error) {
 		const reason = error instanceof TypeError
-			? "Could not reach the Codeforces API. Check your connection and try again."
+			? `Request or data error: ${error.message}`
 			: error.message;
 		renderVirtualRating(handle, records, `Virtual sync paused: ${reason}`);
 	}
@@ -670,13 +652,7 @@ async function search(handle) {
 
 	try {
 		const user = await getApiResult("user.info", { handles: normalizedHandle });
-		const canonicalHandle = user[0].handle;
-		const [ratingsRequest] = await Promise.allSettled([
-			getApiResult("user.rating", { handle: canonicalHandle }),
-		]);
-		const secondaryErrors = [];
-		const ratings = ratingsRequest.status === "fulfilled" ? ratingsRequest.value : (secondaryErrors.push("contest stats"), []);
-		renderProfile(user[0], ratings, secondaryErrors);
+		renderProfile(user[0].handle);
 	} catch (error) {
 		profilePanel.hidden = true;
 		welcomePanel.hidden = false;

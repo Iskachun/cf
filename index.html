@@ -30,8 +30,8 @@
 			<section class="search-section" aria-labelledby="page-title">
 				<div class="search-heading-row">
 					<div>
-						<h1 id="page-title">Codeforces profile explorer</h1>
-						<p class="intro">Profile stats, virtual Div. 1 rating, and recent submissions for any public handle.</p>
+						<h1 id="page-title">Codeforces virtual rating</h1>
+						<p class="intro">Estimated ratings from Div. 1 virtual contests only.</p>
 					</div>
 				</div>
 				<form class="search-form" id="search-form">
@@ -47,8 +47,8 @@
 			<section class="welcome" id="welcome-panel" aria-label="Getting started">
 				<div class="welcome-main">
 					<span class="welcome-index">READY WHEN YOU ARE <span>↘</span></span>
-					<h2>Find the story<br />behind the rating.</h2>
-					<p>Search any public Codeforces handle to see their contest trajectory and recent problem-solving activity.</p>
+					<h2>Track your<br />virtual rating.</h2>
+					<p>Search a handle to see estimated Div. 1 virtual contest results and rating progression.</p>
 				</div>
 				<div class="welcome-side">
 					<div class="mini-chart" aria-hidden="true">
@@ -61,21 +61,7 @@
 			</section>
 
 			<section class="profile" id="profile-panel" hidden>
-				<div class="profile-topline"><span>PROFILE OVERVIEW</span><span class="profile-updated" id="profile-updated"></span></div>
-				<div class="profile-header">
-					  <div class="avatar-wrap"><img class="avatar" id="profile-avatar" alt="" /><span class="avatar-fallback" id="avatar-fallback" aria-hidden="true" hidden></span></div>
-					<div class="identity">
-						<div class="handle-line"><h2 id="profile-handle"></h2><a id="profile-link" href="#" target="_blank" rel="noreferrer" aria-label="Open profile on Codeforces">↗</a></div>
-						<div class="rank-line"><span class="rank-dot"></span><span id="profile-rank"></span><span class="identity-divider"></span><span id="profile-city"></span></div>
-					</div>
-					<div class="current-rating"><span class="metric-label">CURRENT RATING</span><strong id="profile-rating">-</strong><span class="rating-caption" id="rating-caption"></span></div>
-				</div>
-				<div class="stat-strip">
-					<div class="stat"><span class="metric-label">MAX RATING</span><strong id="profile-max-rating">-</strong><span class="stat-detail" id="profile-max-rank"></span></div>
-					<div class="stat"><span class="metric-label">CONTESTS</span><strong id="profile-contest-count">-</strong><span class="stat-detail">rated appearances</span></div>
-					<div class="stat"><span class="metric-label">CONTRIBUTION</span><strong id="profile-contribution">-</strong><span class="stat-detail">community score</span></div>
-					<div class="stat"><span class="metric-label">REGISTERED</span><strong id="profile-registered">-</strong><span class="stat-detail">on Codeforces</span></div>
-				</div>
+				<div class="virtual-handle"><span class="section-kicker">HANDLE</span><h2 id="profile-handle"></h2></div>
 
 				<div class="section-heading virtual-heading">
 					<div><span class="section-kicker">01 / VIRTUAL CONTESTS</span><h2>Virtual rating</h2></div>
@@ -90,11 +76,11 @@
 				</div>
 				<div class="section-heading virtual-results-heading"><div><span class="section-kicker">VIRTUAL RUNS</span><h2>Result history</h2></div><span class="section-detail">Saved in this browser for this handle</span></div>
 				<div class="table-shell">
-					<table class="virtual-results-table"><thead><tr><th>CONTEST</th><th>VIRTUAL DATE</th><th>SOLVED</th><th>RANK (EST.)</th><th>PERFORMANCE (EST.)</th><th>CHANGE</th><th>RATING AFTER</th></tr></thead><tbody id="virtual-result-rows"></tbody></table>
+					<table class="virtual-results-table"><thead><tr><th>CONTEST</th><th>CONTEST DATE</th><th>VIRTUAL DATE</th><th>SOLVED</th><th>RANK (EST.)</th><th>PERFORMANCE (EST.)</th><th>CHANGE</th><th>RATING AFTER</th></tr></thead><tbody id="virtual-result-rows"></tbody></table>
 					<div class="table-empty" id="virtual-result-empty">No virtual results saved yet.</div>
 				</div>
 
-				<footer class="profile-footer"><span>DATA PROVIDED BY CODEFORCES</span><span>PUBLIC API <i class="api-dot"></i></span></footer>
+				<footer class="profile-footer"><span>VIRTUAL DIV. 1 HISTORY</span><span>PUBLIC API <i class="api-dot"></i></span></footer>
 			</section>
 		</div>
 
@@ -105,7 +91,7 @@
 					<h1 id="archive-title">Division 1 contest archive</h1>
 					<p class="intro">Contests explicitly marked Div. 1, including Div. 1 Only and combined Div. 1 + Div. 2 rounds.</p>
 				</div>
-				<div class="archive-date-range"><span>DATE RANGE</span><strong>01 Jan 2016 — 31 Dec 2023</strong><small>Based on contest start time (UTC)</small></div>
+				<div class="archive-date-range"><span>DATE RANGE</span><strong>Before 01 Jan 2024</strong><small>Based on contest start time (UTC)</small></div>
 			</div>
 			<div class="archive-toolbar">
 				<label class="archive-search"><span aria-hidden="true">⌕</span><span class="sr-only">Search contests</span><input id="archive-search" type="search" placeholder="Search contest names" autocomplete="off" /></label>
@@ -116,7 +102,7 @@
 				<table class="archive-table"><thead><tr><th>CONTEST</th><th>DATE (UTC)</th><th>TYPE</th></tr></thead><tbody id="archive-rows"></tbody></table>
 				<div class="archive-state" id="archive-state" hidden></div>
 			</div>
-			<p class="archive-footnote">Source: Codeforces public contest API. The date window includes all contest start times from 2016-01-01 through 2023-12-31 UTC.</p>
+			<p class="archive-footnote">Source: Codeforces public contest API. Includes all Div. 1 contest start times before 2024-01-01 UTC.</p>
 		</section>
 
 			<footer class="site-footer"><span>CF SCOPE <span class="footer-dot">·</span> AN INDEPENDENT PROFILE EXPLORER</span><span>DATA IS PUBLICLY AVAILABLE THROUGH THE CODEFORCES API</span></footer>
