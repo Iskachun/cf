@@ -1,0 +1,313 @@
+const API_BASE = "https://codeforces.com/api";
+const form = document.querySelector("#search-form");
+const input = document.querySelector("#handle-input");
+const searchButton = document.querySelector("#search-button");
+const message = document.querySelector("#search-message");
+const welcomePanel = document.querySelector("#welcome-panel");
+const profilePanel = document.querySelector("#profile-panel");
+const chartCanvas = document.querySelector("#rating-chart");
+const chartWrap = document.querySelector("#chart-wrap");
+const chartTooltip = document.querySelector("#chart-tooltip");
+let activeRatings = [];
+
+function colorForRating(rating) {
+	if (rating >= 2400) return "#e94f35";
+	if (rating >= 2100) return "#f08c22";
+	if (rating >= 1900) return "#a54ac2";
+	if (rating >= 1600) return "#3977d5";
+	if (rating >= 1400) return "#03a89e";
+	if (rating >= 1200) return "#299447";
+	return "#87918b";
+}
+
+function escapeHtml(value) {
+	return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+		"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+	})[character]);
+}
+
+function formatDate(timestamp, options = { year: "numeric", month: "short", day: "numeric" }) {
+	if (!timestamp) return "-";
+	return new Intl.DateTimeFormat(undefined, options).format(new Date(timestamp * 1000));
+}
+
+function relativeTime(timestamp) {
+	const seconds = Math.max(0, Math.floor(Date.now() / 1000 - timestamp));
+	if (seconds < 60) return "just now";
+	if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+	if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
+	if (seconds < 604800) return `${Math.floor(seconds / 86400)}d ago`;
+	return formatDate(timestamp, { month: "short", day: "numeric" });
+}
+
+async function getApiResult(method, parameters) {
+	const query = new URLSearchParams(parameters);
+	const response = await fetch(`${API_BASE}/${method}?${query}`);
+	const result = await response.json().catch(() => null);
+	if (!response.ok) throw new Error(result?.comment || `Codeforces returned HTTP ${response.status}.`);
+	if (result.status !== "OK") throw new Error(result.comment || "Codeforces could not complete this request.");
+	return result.result;
+}
+
+function setLoading(loading) {
+	searchButton.disabled = loading;
+	searchButton.querySelector("span:first-child").textContent = loading ? "Loading profile" : "Explore profile";
+	searchButton.querySelector(".button-arrow").textContent = loading ? "..." : "↗";
+	input.disabled = loading;
+}
+
+function setMessage(text, kind = "error") {
+	message.textContent = text;
+	message.dataset.kind = kind;
+}
+
+function renderProfile(user, ratings, submissions, secondaryErrors) {
+	const rank = user.rank || "unrated";
+	const currentRating = Number.isFinite(user.rating) ? user.rating : null;
+	const maxRating = Number.isFinite(user.maxRating) ? user.maxRating : null;
+	const rankDot = document.querySelector(".rank-dot");
+	const avatar = document.querySelector("#profile-avatar");
+	const avatarFallback = document.querySelector("#avatar-fallback");
+	const profileLink = document.querySelector("#profile-link");
+
+	document.querySelector("#profile-handle").textContent = user.handle;
+	document.querySelector("#profile-rank").textContent = rank;
+	document.querySelector("#profile-city").textContent = [user.city, user.country].filter(Boolean).join(", ") || "Codeforces member";
+	document.querySelector("#profile-rating").textContent = currentRating ?? "Unrated";
+	document.querySelector("#rating-caption").textContent = currentRating === null ? "No rated contests" : rank;
+	document.querySelector("#profile-max-rating").textContent = maxRating ?? "-";
+	document.querySelector("#profile-max-rank").textContent = user.maxRank ? `peak ${user.maxRank}` : "peak rank";
+	document.querySelector("#profile-contest-count").textContent = ratings.length.toLocaleString();
+	document.querySelector("#profile-contribution").textContent = Number(user.contribution || 0).toLocaleString();
+	document.querySelector("#profile-registered").textContent = user.registrationTimeSeconds ? formatDate(user.registrationTimeSeconds, { year: "numeric" }) : "-";
+	document.querySelector("#profile-updated").textContent = `UPDATED ${new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date())}`;
+
+	rankDot.style.backgroundColor = colorForRating(currentRating ?? 0);
+	document.querySelector("#profile-rank").style.color = colorForRating(currentRating ?? 0);
+	document.querySelector("#profile-rating").style.color = colorForRating(currentRating ?? 0);
+	document.querySelector("#profile-max-rating").style.color = colorForRating(maxRating ?? 0);
+	profileLink.href = `https://codeforces.com/profile/${encodeURIComponent(user.handle)}`;
+	document.querySelector("#all-submissions-link").href = `https://codeforces.com/submissions/${encodeURIComponent(user.handle)}`;
+	avatar.alt = `${user.handle} profile photo`;
+	avatar.onerror = () => {
+		avatar.hidden = true;
+		avatar.alt = "";
+		avatarFallback.hidden = false;
+	};
+	avatarFallback.textContent = user.handle.slice(0, 2).toUpperCase();
+	avatarFallback.hidden = Boolean(user.titlePhoto);
+	avatar.hidden = !user.titlePhoto;
+	if (user.titlePhoto) avatar.src = user.titlePhoto;
+
+	welcomePanel.hidden = true;
+	profilePanel.hidden = false;
+	renderRatingChart(ratings);
+	renderContests(ratings);
+	renderSubmissions(submissions);
+	if (secondaryErrors.length) setMessage(`Profile loaded, but ${secondaryErrors.join(" and ")} could not be fetched.`, "info");
+	else setMessage("");
+}
+
+function renderContests(ratings) {
+	const tbody = document.querySelector("#contest-rows");
+	const empty = document.querySelector("#contest-empty");
+	const ordered = [...ratings].reverse();
+	document.querySelector("#contest-summary").textContent = `${ratings.length} rated ${ratings.length === 1 ? "contest" : "contests"}`;
+	tbody.innerHTML = "";
+	empty.hidden = ordered.length > 0;
+	if (!ordered.length) return;
+
+	tbody.innerHTML = ordered.map((contest) => {
+		const changeClass = contest.newRating > contest.oldRating ? "positive" : contest.newRating < contest.oldRating ? "negative" : "";
+		const delta = contest.newRating - contest.oldRating;
+		const contestUrl = `https://codeforces.com/contest/${encodeURIComponent(contest.contestId)}`;
+		return `<tr>
+			<td><a href="${contestUrl}" target="_blank" rel="noreferrer">${escapeHtml(contest.contestName)}</a></td>
+			<td>${escapeHtml(formatDate(contest.ratingUpdateTimeSeconds))}</td>
+			<td>${Number(contest.rank).toLocaleString()}</td>
+			<td class="${changeClass}">${delta > 0 ? "+" : ""}${delta}</td>
+			<td>${contest.newRating}</td>
+		</tr>`;
+	}).join("");
+}
+
+function verdictPresentation(submission) {
+	if (submission.verdict === "OK") return ["Accepted", "accepted"];
+	if (!submission.verdict) return ["In queue", ""];
+	if (submission.verdict === "TESTING") return ["Testing", ""];
+	return [submission.verdict.replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase()), "failed"];
+}
+
+function renderSubmissions(submissions) {
+	const tbody = document.querySelector("#submission-rows");
+	const empty = document.querySelector("#submission-empty");
+	tbody.innerHTML = "";
+	empty.hidden = submissions.length > 0;
+	if (!submissions.length) return;
+
+	tbody.innerHTML = submissions.map((submission) => {
+		const problem = submission.problem || {};
+		const title = [problem.contestId, problem.index, problem.name].filter(Boolean).join(" · ") || "Unknown problem";
+		const problemUrl = problem.contestId && problem.index
+			? `https://codeforces.com/problemset/problem/${encodeURIComponent(problem.contestId)}/${encodeURIComponent(problem.index)}`
+			: `https://codeforces.com/submissions/${encodeURIComponent(submission.author?.members?.[0]?.handle || "")}`;
+		const [verdict, verdictClass] = verdictPresentation(submission);
+		return `<tr>
+			<td><a href="${problemUrl}" target="_blank" rel="noreferrer">${escapeHtml(title)}</a></td>
+			<td><span class="verdict ${verdictClass}">${escapeHtml(verdict)}</span></td>
+			<td>${escapeHtml(submission.programmingLanguage || "-")}</td>
+			<td>${escapeHtml(relativeTime(submission.creationTimeSeconds))}</td>
+		</tr>`;
+	}).join("");
+}
+
+function renderRatingChart(ratings) {
+	activeRatings = ratings;
+	document.querySelector("#rating-summary").textContent = ratings.length ? `${ratings.length} rated contests` : "No contest data yet";
+	document.querySelector("#chart-range").textContent = ratings.length ? `${ratings[0].newRating} → ${ratings[ratings.length - 1].newRating}` : "";
+	chartCanvas.hidden = ratings.length === 0;
+	document.querySelector("#chart-empty").hidden = ratings.length > 0;
+	chartTooltip.hidden = true;
+	if (ratings.length) drawRatingChart();
+}
+
+function drawRatingChart() {
+	const bounds = chartWrap.getBoundingClientRect();
+	if (!bounds.width || !activeRatings.length) return;
+	const ratio = window.devicePixelRatio || 1;
+	chartCanvas.width = Math.round(bounds.width * ratio);
+	chartCanvas.height = Math.round(bounds.height * ratio);
+	const context = chartCanvas.getContext("2d");
+	context.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+	const width = bounds.width;
+	const height = bounds.height;
+	const padding = { top: 14, right: 12, bottom: 29, left: 45 };
+	const plotWidth = width - padding.left - padding.right;
+	const plotHeight = height - padding.top - padding.bottom;
+	const values = activeRatings.flatMap((contest) => [contest.oldRating, contest.newRating]);
+	let minimum = Math.floor(Math.min(...values) / 200) * 200;
+	let maximum = Math.ceil(Math.max(...values) / 200) * 200;
+	if (maximum - minimum < 600) {
+		const midpoint = (maximum + minimum) / 2;
+		minimum = Math.max(0, Math.floor((midpoint - 300) / 200) * 200);
+		maximum = minimum + 600;
+	}
+	const pointX = (index) => padding.left + (activeRatings.length === 1 ? plotWidth / 2 : (index / (activeRatings.length - 1)) * plotWidth);
+	const pointY = (rating) => padding.top + ((maximum - rating) / (maximum - minimum)) * plotHeight;
+
+	context.clearRect(0, 0, width, height);
+	context.font = "10px 'DM Mono', monospace";
+	context.textBaseline = "middle";
+	context.textAlign = "right";
+	for (let tick = minimum; tick <= maximum; tick += 200) {
+		const y = pointY(tick);
+		context.beginPath();
+		context.strokeStyle = "#edf0ec";
+		context.lineWidth = 1;
+		context.moveTo(padding.left, y);
+		context.lineTo(width - padding.right, y);
+		context.stroke();
+		context.fillStyle = "#89948d";
+		context.fillText(String(tick), padding.left - 9, y);
+	}
+
+	const dates = [activeRatings[0], activeRatings[Math.floor((activeRatings.length - 1) / 2)], activeRatings[activeRatings.length - 1]];
+	const dateIndices = [0, Math.floor((activeRatings.length - 1) / 2), activeRatings.length - 1];
+	context.textAlign = "center";
+	dates.forEach((contest, index) => {
+		context.fillStyle = "#89948d";
+		context.fillText(formatDate(contest.ratingUpdateTimeSeconds, { month: "short", year: "2-digit" }), pointX(dateIndices[index]), height - 10);
+	});
+
+	context.beginPath();
+	activeRatings.forEach((contest, index) => {
+		const x = pointX(index);
+		const y = pointY(contest.newRating);
+		if (index === 0) context.moveTo(x, y);
+		else context.lineTo(x, y);
+	});
+	context.strokeStyle = "#0e7c66";
+	context.lineWidth = 2;
+	context.lineJoin = "round";
+	context.lineCap = "round";
+	context.stroke();
+
+	const last = activeRatings[activeRatings.length - 1];
+	context.beginPath();
+	context.arc(pointX(activeRatings.length - 1), pointY(last.newRating), 4, 0, Math.PI * 2);
+	context.fillStyle = colorForRating(last.newRating);
+	context.fill();
+	context.strokeStyle = "#fff";
+	context.lineWidth = 2;
+	context.stroke();
+}
+
+function showChartTooltip(event) {
+	if (!activeRatings.length) return;
+	const rect = chartCanvas.getBoundingClientRect();
+	const x = event.clientX - rect.left;
+	const padding = 45;
+	const plotWidth = rect.width - padding - 12;
+	const index = activeRatings.length === 1 ? 0 : Math.round(Math.max(0, Math.min(1, (x - padding) / plotWidth)) * (activeRatings.length - 1));
+	const contest = activeRatings[index];
+	chartTooltip.textContent = `${contest.newRating} · ${contest.contestName}`;
+	chartTooltip.hidden = false;
+	chartTooltip.style.left = `${Math.max(4, Math.min(rect.width - chartTooltip.offsetWidth - 4, x + 10))}px`;
+	chartTooltip.style.top = "5px";
+}
+
+async function search(handle) {
+	const normalizedHandle = handle.trim();
+	if (!normalizedHandle) {
+		input.focus();
+		return;
+	}
+	setLoading(true);
+	setMessage("Looking up this Codeforces handle...", "info");
+
+	try {
+		const user = await getApiResult("user.info", { handles: normalizedHandle });
+		const canonicalHandle = user[0].handle;
+		const requests = await Promise.allSettled([
+			getApiResult("user.rating", { handle: canonicalHandle }),
+			getApiResult("user.status", { handle: canonicalHandle, from: "1", count: "8" }),
+		]);
+		const secondaryErrors = [];
+		const ratings = requests[0].status === "fulfilled" ? requests[0].value : (secondaryErrors.push("contest history"), []);
+		const submissions = requests[1].status === "fulfilled" ? requests[1].value : (secondaryErrors.push("recent submissions"), []);
+		renderProfile(user[0], ratings, submissions, secondaryErrors);
+	} catch (error) {
+		profilePanel.hidden = true;
+		welcomePanel.hidden = false;
+		const notFound = /not found|not exist/i.test(error.message);
+		const networkError = error instanceof TypeError;
+		const errorMessage = notFound
+			? `No Codeforces user found for “${normalizedHandle}”. Check the spelling and try again.`
+			: networkError
+				? "Could not reach the Codeforces API. Check your connection and try again."
+				: error.message;
+		setMessage(errorMessage, "error");
+	} finally {
+		setLoading(false);
+	}
+}
+
+form.addEventListener("submit", (event) => {
+	event.preventDefault();
+	search(input.value);
+});
+
+document.querySelectorAll("[data-example]").forEach((button) => {
+	button.addEventListener("click", () => {
+		input.value = button.dataset.example;
+		search(button.dataset.example);
+	});
+});
+
+chartCanvas.addEventListener("pointermove", showChartTooltip);
+chartCanvas.addEventListener("pointerleave", () => { chartTooltip.hidden = true; });
+window.addEventListener("resize", () => {
+	if (!profilePanel.hidden && activeRatings.length) drawRatingChart();
+});
+

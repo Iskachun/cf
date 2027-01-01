@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<meta name="theme-color" content="#f6f7f4" />
+		<title>CF Scope - Codeforces profile explorer</title>
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+		<link rel="stylesheet" href="style.css" />
+		<script src="script.js" defer></script>
+	</head>
+	<body>
+		<header class="topbar">
+			<a class="brand" href="#" aria-label="CF Scope home">
+				<span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+				<span>cf<span class="brand-light">scope</span></span>
+			</a>
+			<div class="topbar-note"><span class="live-dot"></span> CODEFORCES PROFILE EXPLORER</div>
+			<a class="source-link" href="https://codeforces.com" target="_blank" rel="noreferrer">Codeforces <span aria-hidden="true">↗</span></a>
+		</header>
+
+		<main>
+			<section class="search-section" aria-labelledby="page-title">
+				<div class="eyebrow"><span class="eyebrow-line"></span> COMPETITIVE PROGRAMMING, IN CONTEXT</div>
+				<div class="search-heading-row">
+					<div>
+						<h1 id="page-title">One handle.<br /><span>The whole picture.</span></h1>
+						<p class="intro">Explore a competitor's rating journey, contest history, and latest submissions.</p>
+					</div>
+					<div class="search-aside" aria-hidden="true">
+						<span class="aside-number">01</span>
+						<span class="aside-rule"></span>
+						<span class="aside-label">PUBLIC<br />PROFILE DATA</span>
+					</div>
+				</div>
+				<form class="search-form" id="search-form">
+					<label class="sr-only" for="handle-input">Codeforces username</label>
+					<span class="input-prefix" aria-hidden="true">@</span>
+					<input id="handle-input" name="handle" type="text" placeholder="Enter a Codeforces handle" autocomplete="off" autocapitalize="none" spellcheck="false" required />
+					<button type="submit" id="search-button"><span>Explore profile</span><span class="button-arrow" aria-hidden="true">↗</span></button>
+				</form>
+				<div class="search-meta"><span>TRY A HANDLE</span><button class="example-button" type="button" data-example="tourist">tourist</button><span class="meta-separator">/</span><button class="example-button" type="button" data-example="Benq">Benq</button><span class="meta-spacer"></span><span class="api-note"><span class="api-dot"></span> LIVE DATA FROM CODEFORCES API</span></div>
+				<p class="search-message" id="search-message" role="status" aria-live="polite"></p>
+			</section>
+
+			<section class="welcome" id="welcome-panel" aria-label="Getting started">
+				<div class="welcome-main">
+					<span class="welcome-index">READY WHEN YOU ARE <span>↘</span></span>
+					<h2>Find the story<br />behind the rating.</h2>
+					<p>Search any public Codeforces handle to see their contest trajectory and recent problem-solving activity.</p>
+				</div>
+				<div class="welcome-side">
+					<div class="mini-chart" aria-hidden="true">
+						<div class="mini-chart-label"><span>RATING OVER TIME</span><span>↗</span></div>
+						<div class="mini-chart-grid"><i></i><i></i><i></i><svg viewBox="0 0 320 100" preserveAspectRatio="none"><path d="M0 81 C22 76 25 72 43 75 S69 63 83 68 S106 53 123 61 S149 48 164 51 S191 33 209 39 S232 24 247 31 S271 16 284 21 S305 10 320 5" /></svg></div>
+						<div class="mini-chart-years"><span>FIRST CONTEST</span><span>NOW</span></div>
+					</div>
+					<div class="welcome-foot"><span>01</span> PROFILE <span class="foot-divider">/</span> <span>02</span> CONTESTS <span class="foot-divider">/</span> <span>03</span> SUBMISSIONS</div>
+				</div>
+			</section>
+
+			<section class="profile" id="profile-panel" hidden>
+				<div class="profile-topline"><span>PROFILE OVERVIEW</span><span class="profile-updated" id="profile-updated"></span></div>
+				<div class="profile-header">
+					  <div class="avatar-wrap"><img class="avatar" id="profile-avatar" alt="" /><span class="avatar-fallback" id="avatar-fallback" aria-hidden="true" hidden></span></div>
+					<div class="identity">
+						<div class="handle-line"><h2 id="profile-handle"></h2><a id="profile-link" href="#" target="_blank" rel="noreferrer" aria-label="Open profile on Codeforces">↗</a></div>
+						<div class="rank-line"><span class="rank-dot"></span><span id="profile-rank"></span><span class="identity-divider"></span><span id="profile-city"></span></div>
+					</div>
+					<div class="current-rating"><span class="metric-label">CURRENT RATING</span><strong id="profile-rating">-</strong><span class="rating-caption" id="rating-caption"></span></div>
+				</div>
+				<div class="stat-strip">
+					<div class="stat"><span class="metric-label">MAX RATING</span><strong id="profile-max-rating">-</strong><span class="stat-detail" id="profile-max-rank"></span></div>
+					<div class="stat"><span class="metric-label">CONTESTS</span><strong id="profile-contest-count">-</strong><span class="stat-detail">rated appearances</span></div>
+					<div class="stat"><span class="metric-label">CONTRIBUTION</span><strong id="profile-contribution">-</strong><span class="stat-detail">community score</span></div>
+					<div class="stat"><span class="metric-label">REGISTERED</span><strong id="profile-registered">-</strong><span class="stat-detail">on Codeforces</span></div>
+				</div>
+
+				<div class="section-heading"><div><span class="section-kicker">01 / PERFORMANCE</span><h2>Rating history</h2></div><span class="section-detail" id="rating-summary"></span></div>
+				<div class="chart-panel">
+					<div class="chart-legend"><span class="legend-mark"></span> RATING <span class="chart-spacer"></span><span id="chart-range"></span></div>
+					<div class="chart-wrap" id="chart-wrap"><canvas id="rating-chart" role="img" aria-label="Codeforces rating history chart"></canvas><div class="chart-tooltip" id="chart-tooltip" hidden></div></div>
+					<div class="chart-empty" id="chart-empty" hidden>No rated contests yet. The rating graph will appear after the first rated contest.</div>
+				</div>
+
+				<div class="section-heading contest-heading"><div><span class="section-kicker">02 / COMPETITION</span><h2>Contest history</h2></div><span class="section-detail" id="contest-summary"></span></div>
+				<div class="table-shell">
+					<table><thead><tr><th>CONTEST</th><th>DATE</th><th>RANK</th><th>CHANGE</th><th>RATING AFTER</th></tr></thead><tbody id="contest-rows"></tbody></table>
+					<div class="table-empty" id="contest-empty" hidden>No rated contest history available.</div>
+				</div>
+
+				<div class="section-heading submission-heading"><div><span class="section-kicker">03 / RECENT ACTIVITY</span><h2>Latest submissions</h2></div><a class="all-submissions" id="all-submissions-link" href="#" target="_blank" rel="noreferrer">ALL SUBMISSIONS <span aria-hidden="true">↗</span></a></div>
+				<div class="table-shell submission-shell">
+					<table><thead><tr><th>PROBLEM</th><th>VERDICT</th><th>LANGUAGE</th><th>WHEN</th></tr></thead><tbody id="submission-rows"></tbody></table>
+					<div class="table-empty" id="submission-empty" hidden>No recent submissions found.</div>
+				</div>
+				<footer class="profile-footer"><span>DATA PROVIDED BY CODEFORCES</span><span>PUBLIC API <i class="api-dot"></i></span></footer>
+			</section>
+
+			<footer class="site-footer"><span>CF SCOPE <span class="footer-dot">·</span> AN INDEPENDENT PROFILE EXPLORER</span><span>DATA IS PUBLICLY AVAILABLE THROUGH THE CODEFORCES API</span></footer>
+		</main>
+	</body>
+</html>
