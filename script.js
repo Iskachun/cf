@@ -57,15 +57,6 @@ function formatDate(timestamp, options = { year: "numeric", month: "short", day:
 	return new Intl.DateTimeFormat(undefined, options).format(new Date(timestamp * 1000));
 }
 
-function relativeTime(timestamp) {
-	const seconds = Math.max(0, Math.floor(Date.now() / 1000 - timestamp));
-	if (seconds < 60) return "just now";
-	if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-	if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
-	if (seconds < 604800) return `${Math.floor(seconds / 86400)}d ago`;
-	return formatDate(timestamp, { month: "short", day: "numeric" });
-}
-
 async function getApiResult(method, parameters) {
 	const query = new URLSearchParams(parameters);
 	const response = await fetch(`${API_BASE}/${method}?${query}`);
@@ -158,7 +149,7 @@ function setMessage(text, kind = "error") {
 	message.dataset.kind = kind;
 }
 
-function renderProfile(user, ratings, submissions, secondaryErrors) {
+function renderProfile(user, ratings, secondaryErrors) {
 	const rank = user.rank || "unrated";
 	const currentRating = Number.isFinite(user.rating) ? user.rating : null;
 	const maxRating = Number.isFinite(user.maxRating) ? user.maxRating : null;
@@ -184,7 +175,6 @@ function renderProfile(user, ratings, submissions, secondaryErrors) {
 	document.querySelector("#profile-rating").style.color = colorForRating(currentRating ?? 0);
 	document.querySelector("#profile-max-rating").style.color = colorForRating(maxRating ?? 0);
 	profileLink.href = `https://codeforces.com/profile/${encodeURIComponent(user.handle)}`;
-	document.querySelector("#all-submissions-link").href = `https://codeforces.com/submissions/${encodeURIComponent(user.handle)}`;
 	avatar.alt = `${user.handle} profile photo`;
 	avatar.onerror = () => {
 		avatar.hidden = true;
@@ -198,41 +188,10 @@ function renderProfile(user, ratings, submissions, secondaryErrors) {
 
 	welcomePanel.hidden = true;
 	profilePanel.hidden = false;
-	renderSubmissions(submissions.slice(0, 8));
 	renderVirtualRating(user.handle, loadVirtualRecords(user.handle), "Scanning full submission history...");
 	syncVirtualRating(user.handle);
 	if (secondaryErrors.length) setMessage(`Profile loaded, but ${secondaryErrors.join(" and ")} could not be fetched.`, "info");
 	else setMessage("");
-}
-
-function verdictPresentation(submission) {
-	if (submission.verdict === "OK") return ["Accepted", "accepted"];
-	if (!submission.verdict) return ["In queue", ""];
-	if (submission.verdict === "TESTING") return ["Testing", ""];
-	return [submission.verdict.replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase()), "failed"];
-}
-
-function renderSubmissions(submissions) {
-	const tbody = document.querySelector("#submission-rows");
-	const empty = document.querySelector("#submission-empty");
-	tbody.innerHTML = "";
-	empty.hidden = submissions.length > 0;
-	if (!submissions.length) return;
-
-	tbody.innerHTML = submissions.map((submission) => {
-		const problem = submission.problem || {};
-		const title = [problem.contestId, problem.index, problem.name].filter(Boolean).join(" · ") || "Unknown problem";
-		const problemUrl = problem.contestId && problem.index
-			? `https://codeforces.com/problemset/problem/${encodeURIComponent(problem.contestId)}/${encodeURIComponent(problem.index)}`
-			: `https://codeforces.com/submissions/${encodeURIComponent(submission.author?.members?.[0]?.handle || "")}`;
-		const [verdict, verdictClass] = verdictPresentation(submission);
-		return `<tr>
-			<td><a href="${problemUrl}" target="_blank" rel="noreferrer">${escapeHtml(title)}</a></td>
-			<td><span class="verdict ${verdictClass}">${escapeHtml(verdict)}</span></td>
-			<td>${escapeHtml(submission.programmingLanguage || "-")}</td>
-			<td>${escapeHtml(relativeTime(submission.creationTimeSeconds))}</td>
-		</tr>`;
-	}).join("");
 }
 
 function virtualStorageKey(handle) {
@@ -447,15 +406,50 @@ function drawVirtualRatingChart(records) {
 	context.font = "10px Consolas, monospace";
 	context.textBaseline = "middle";
 	context.textAlign = "right";
-	for (let tick = minimum; tick <= maximum; tick += 200) {
+	const rankBands = [
+		{ min: 0, max: 1200, fill: "rgba(128,128,128,.1)", edge: "rgba(128,128,128,.34)" },
+		{ min: 1200, max: 1400, fill: "rgba(0,128,0,.11)", edge: "rgba(0,128,0,.36)" },
+		{ min: 1400, max: 1600, fill: "rgba(3,168,158,.12)", edge: "rgba(3,168,158,.38)" },
+		{ min: 1600, max: 1900, fill: "rgba(0,0,255,.09)", edge: "rgba(0,0,255,.32)" },
+		{ min: 1900, max: 2100, fill: "rgba(170,0,170,.1)", edge: "rgba(170,0,170,.35)" },
+		{ min: 2100, max: 2300, fill: "rgba(255,140,0,.12)", edge: "rgba(255,140,0,.38)" },
+		{ min: 2300, max: 2400, fill: "rgba(255,140,0,.14)", edge: "rgba(255,140,0,.42)" },
+		{ min: 2400, max: 2600, fill: "rgba(255,0,0,.09)", edge: "rgba(255,0,0,.32)" },
+		{ min: 2600, max: 3000, fill: "rgba(255,0,0,.12)", edge: "rgba(255,0,0,.38)" },
+		{ min: 3000, max: Infinity, fill: "rgba(255,0,0,.14)", edge: "rgba(255,0,0,.42)" },
+	];
+	for (const band of rankBands) {
+		const lower = Math.max(minimum, band.min);
+		const upper = Math.min(maximum, band.max);
+		if (upper <= lower) continue;
+		const top = pointY(upper);
+		const bottom = pointY(lower);
+		context.fillStyle = band.fill;
+		context.fillRect(padding.left, top, plotWidth, bottom - top);
+		if (band.max > minimum && band.max < maximum) {
+			context.beginPath();
+			context.strokeStyle = band.edge;
+			context.lineWidth = 1;
+			context.moveTo(padding.left, pointY(band.max));
+			context.lineTo(width - padding.right, pointY(band.max));
+			context.stroke();
+		}
+	}
+	const labelStep = Math.max(400, Math.ceil((maximum - minimum) / 1200) * 200);
+	const firstGridTick = Math.ceil(minimum / 200) * 200;
+	for (let tick = firstGridTick; tick <= maximum; tick += 200) {
 		const y = pointY(tick);
+		const showLabel = tick % labelStep === 0;
 		context.beginPath();
-		context.strokeStyle = "#e4e8ec";
+		context.strokeStyle = showLabel ? "#d8dee5" : "#edf0f3";
+		context.lineWidth = showLabel ? 1 : 0.75;
 		context.moveTo(padding.left, y);
 		context.lineTo(width - padding.right, y);
 		context.stroke();
-		context.fillStyle = "#777";
-		context.fillText(String(tick), padding.left - 9, y);
+		if (showLabel) {
+			context.fillStyle = "#66717b";
+			context.fillText(String(tick), padding.left - 9, y);
+		}
 	}
 	context.lineWidth = 2;
 	context.lineCap = "round";
@@ -481,21 +475,23 @@ function drawVirtualRatingChart(records) {
 		if (!Number.isFinite(record.performance)) return;
 		context.beginPath();
 		context.arc(pointX(index + 1) - 4, pointY(record.performance), 4, 0, Math.PI * 2);
-		context.fillStyle = colorForRating(record.performance);
+		context.fillStyle = "#dc8733";
 		context.fill();
 		context.strokeStyle = "#fff";
 		context.lineWidth = 2;
 		context.stroke();
 	});
-	const firstDate = records[0].startedAt * 1000;
 	const lastDate = records[records.length - 1].startedAt * 1000;
-	context.textAlign = "center";
 	context.fillStyle = "#777";
-	context.fillText("START · 1500", pointX(0), height - 10);
-	context.fillText(new Date(firstDate).toISOString().slice(0, 10), pointX(1), height - 10);
+	context.textAlign = "left";
+	context.fillText("START · 1500", padding.left, height - 10);
 	if (records.length > 1) {
-		context.fillText(new Date(lastDate).toISOString().slice(0, 10), pointX(valuesWithStart.length - 1), height - 10);
+		const middleRecord = records[Math.floor((records.length - 1) / 2)];
+		context.textAlign = "center";
+		context.fillText(new Date(middleRecord.startedAt * 1000).toISOString().slice(0, 10), pointX(Math.floor((records.length - 1) / 2) + 1), height - 10);
 	}
+	context.textAlign = "right";
+	context.fillText(new Date(lastDate).toISOString().slice(0, 10), width - padding.right, height - 10);
 }
 
 function showVirtualChartTooltip(event) {
@@ -648,14 +644,12 @@ async function search(handle) {
 	try {
 		const user = await getApiResult("user.info", { handles: normalizedHandle });
 		const canonicalHandle = user[0].handle;
-		const requests = await Promise.allSettled([
+		const [ratingsRequest] = await Promise.allSettled([
 			getApiResult("user.rating", { handle: canonicalHandle }),
-			getApiResult("user.status", { handle: canonicalHandle, from: "1", count: "8" }),
 		]);
 		const secondaryErrors = [];
-		const ratings = requests[0].status === "fulfilled" ? requests[0].value : (secondaryErrors.push("contest history"), []);
-		const submissions = requests[1].status === "fulfilled" ? requests[1].value : (secondaryErrors.push("recent submissions"), []);
-		renderProfile(user[0], ratings, submissions, secondaryErrors);
+		const ratings = ratingsRequest.status === "fulfilled" ? ratingsRequest.value : (secondaryErrors.push("contest stats"), []);
+		renderProfile(user[0], ratings, secondaryErrors);
 	} catch (error) {
 		profilePanel.hidden = true;
 		welcomePanel.hidden = false;
