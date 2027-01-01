@@ -84,13 +84,27 @@
 					<div class="chart-empty" id="chart-empty" hidden>No rated contests yet. The rating graph will appear after the first rated contest.</div>
 				</div>
 
-				<div class="section-heading contest-heading"><div><span class="section-kicker">02 / COMPETITION</span><h2>Contest history</h2></div><span class="section-detail" id="contest-summary"></span></div>
+				<div class="section-heading virtual-heading"><div><span class="section-kicker">02 / VIRTUAL CONTESTS</span><h2>Virtual rating</h2></div><span class="section-detail" id="virtual-rating-summary">Starts at 1500</span></div>
+				<p class="virtual-explanation">Unofficial estimate: rank is approximated from accepted problems against official standings, then performance is inferred from rated contestants. Rating change = (performance − previous virtual rating) / 4, rounded to the nearest integer.</p>
+				<div class="virtual-sync-status" id="virtual-sync-status" role="status" aria-live="polite">Virtual runs are checked when you look up a profile.</div>
+				<div class="chart-panel">
+					<div class="chart-legend"><span class="legend-mark"></span> VIRTUAL RATING <span class="chart-spacer"></span><span>START 1500</span></div>
+					<div class="chart-wrap" id="virtual-chart-wrap"><canvas id="virtual-rating-chart" role="img" aria-label="Estimated virtual rating history chart" hidden></canvas></div>
+					<div class="chart-empty" id="virtual-chart-empty">No Div. 1 virtual runs detected yet. Finish a virtual contest on Codeforces, then search your handle again.</div>
+				</div>
+				<div class="section-heading virtual-results-heading"><div><span class="section-kicker">VIRTUAL RUNS</span><h2>Result history</h2></div><span class="section-detail">Saved in this browser for this handle</span></div>
+				<div class="table-shell">
+					<table class="virtual-results-table"><thead><tr><th>CONTEST</th><th>STARTED</th><th>SOLVED</th><th>RANK (EST.)</th><th>PERFORMANCE (EST.)</th><th>CHANGE</th><th>RATING AFTER</th></tr></thead><tbody id="virtual-result-rows"></tbody></table>
+					<div class="table-empty" id="virtual-result-empty">No virtual results saved yet.</div>
+				</div>
+
+				<div class="section-heading contest-heading"><div><span class="section-kicker">03 / COMPETITION</span><h2>Contest history</h2></div><span class="section-detail" id="contest-summary"></span></div>
 				<div class="table-shell">
 					<table><thead><tr><th>CONTEST</th><th>DATE</th><th>RANK</th><th>CHANGE</th><th>RATING AFTER</th></tr></thead><tbody id="contest-rows"></tbody></table>
 					<div class="table-empty" id="contest-empty" hidden>No rated contest history available.</div>
 				</div>
 
-				<div class="section-heading submission-heading"><div><span class="section-kicker">03 / RECENT ACTIVITY</span><h2>Latest submissions</h2></div><a class="all-submissions" id="all-submissions-link" href="#" target="_blank" rel="noreferrer">ALL SUBMISSIONS <span aria-hidden="true">↗</span></a></div>
+				<div class="section-heading submission-heading"><div><span class="section-kicker">04 / RECENT ACTIVITY</span><h2>Latest submissions</h2></div><a class="all-submissions" id="all-submissions-link" href="#" target="_blank" rel="noreferrer">ALL SUBMISSIONS <span aria-hidden="true">↗</span></a></div>
 				<div class="table-shell submission-shell">
 					<table><thead><tr><th>PROBLEM</th><th>VERDICT</th><th>LANGUAGE</th><th>WHEN</th></tr></thead><tbody id="submission-rows"></tbody></table>
 					<div class="table-empty" id="submission-empty" hidden>No recent submissions found.</div>

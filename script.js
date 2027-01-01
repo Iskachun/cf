@@ -8,6 +8,8 @@ const profilePanel = document.querySelector("#profile-panel");
 const chartCanvas = document.querySelector("#rating-chart");
 const chartWrap = document.querySelector("#chart-wrap");
 const chartTooltip = document.querySelector("#chart-tooltip");
+const virtualChartCanvas = document.querySelector("#virtual-rating-chart");
+const virtualChartWrap = document.querySelector("#virtual-chart-wrap");
 const profileView = document.querySelector("#profile-view");
 const archiveView = document.querySelector("#archive-view");
 const archiveRows = document.querySelector("#archive-rows");
@@ -20,6 +22,7 @@ let divisionOneContests = null;
 
 const archiveStart = Date.UTC(2016, 0, 1) / 1000;
 const archiveEnd = Date.UTC(2024, 0, 1) / 1000;
+const virtualRatingStart = 1500;
 
 function colorForRating(rating) {
 	if (rating >= 2400) return "#e94f35";
@@ -181,7 +184,9 @@ function renderProfile(user, ratings, submissions, secondaryErrors) {
 	profilePanel.hidden = false;
 	renderRatingChart(ratings);
 	renderContests(ratings);
-	renderSubmissions(submissions);
+	renderSubmissions(submissions.slice(0, 8));
+	renderVirtualRating(user.handle, loadVirtualRecords(user.handle), "Checking recent virtual submissions...");
+	syncVirtualRating(user.handle, submissions);
 	if (secondaryErrors.length) setMessage(`Profile loaded, but ${secondaryErrors.join(" and ")} could not be fetched.`, "info");
 	else setMessage("");
 }
@@ -237,6 +242,252 @@ function renderSubmissions(submissions) {
 			<td>${escapeHtml(relativeTime(submission.creationTimeSeconds))}</td>
 		</tr>`;
 	}).join("");
+}
+
+function virtualStorageKey(handle) {
+	return `cf-scope-virtual-rating:${handle.toLocaleLowerCase()}`;
+}
+
+function loadVirtualRecords(handle) {
+	try {
+		const saved = JSON.parse(localStorage.getItem(virtualStorageKey(handle)) || "[]");
+		return Array.isArray(saved) ? saved : [];
+	} catch {
+		return [];
+	}
+}
+
+function saveVirtualRecords(handle, records) {
+	try {
+		localStorage.setItem(virtualStorageKey(handle), JSON.stringify(records));
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+function recalculateVirtualRatings(records) {
+	let currentRating = virtualRatingStart;
+	return [...records]
+		.sort((first, second) => first.startedAt - second.startedAt || first.id.localeCompare(second.id))
+		.map((record) => {
+			const change = Math.round((record.performance - currentRating) / 4);
+			currentRating += change;
+			return { ...record, ratingBefore: currentRating - change, change, ratingAfter: currentRating };
+		});
+}
+
+function renderVirtualRating(handle, records, statusText) {
+	const summary = document.querySelector("#virtual-rating-summary");
+	const status = document.querySelector("#virtual-sync-status");
+	const empty = document.querySelector("#virtual-chart-empty");
+	const tbody = document.querySelector("#virtual-result-rows");
+	const tableEmpty = document.querySelector("#virtual-result-empty");
+	const ordered = [...records].sort((first, second) => first.startedAt - second.startedAt || first.id.localeCompare(second.id));
+	status.textContent = statusText;
+	summary.textContent = `${ordered.length} ${ordered.length === 1 ? "run" : "runs"} · starts at 1500`;
+	virtualChartCanvas.hidden = ordered.length === 0;
+	empty.hidden = ordered.length > 0;
+	virtualChartWrap.hidden = ordered.length === 0;
+	virtualChartCanvas.setAttribute("aria-label", "Estimated virtual rating history chart");
+	if (ordered.length) drawVirtualRatingChart(ordered);
+	tbody.innerHTML = ordered.slice().reverse().map((record) => {
+		const contestUrl = `https://codeforces.com/contest/${encodeURIComponent(record.contestId)}`;
+		const changeClass = record.change > 0 ? "positive" : record.change < 0 ? "negative" : "";
+		return `<tr>
+			<td><a href="${contestUrl}" target="_blank" rel="noreferrer">${escapeHtml(record.contestName)}</a></td>
+			<td>${new Date(record.startedAt * 1000).toISOString().slice(0, 10)}</td>
+			<td>${record.solved} / ${record.problemCount}</td>
+			<td>${record.estimatedRank.toLocaleString()}</td>
+			<td>${record.performance}</td>
+			<td class="${changeClass}">${record.change > 0 ? "+" : ""}${record.change}</td>
+			<td>${record.ratingAfter}</td>
+		</tr>`;
+	}).join("");
+	tableEmpty.hidden = ordered.length > 0;
+}
+
+function estimateVirtualPerformance(estimatedRank, ratingChanges) {
+	const ratings = ratingChanges.map((change) => change.oldRating).filter(Number.isFinite);
+	if (!ratings.length) return null;
+	const ratedRank = Math.max(1, Math.min(ratings.length, 1 + ratingChanges.filter((change) => change.rank < estimatedRank).length));
+	let low = 0;
+	let high = 5000;
+	for (let iteration = 0; iteration < 48; iteration++) {
+		const performance = (low + high) / 2;
+		const expectedRank = 1 + ratings.reduce((sum, rating) => sum + 1 / (1 + 10 ** ((performance - rating) / 400)), 0);
+		if (expectedRank > ratedRank) low = performance;
+		else high = performance;
+	}
+	return Math.round((low + high) / 2);
+}
+
+function summarizeVirtualRun(submissions) {
+	const byProblem = new Map();
+	for (const submission of submissions) {
+		const key = submission.problem.index;
+		if (!byProblem.has(key)) byProblem.set(key, []);
+		byProblem.get(key).push(submission);
+	}
+	let solved = 0;
+	let penalty = 0;
+	for (const attempts of byProblem.values()) {
+		attempts.sort((first, second) => first.relativeTimeSeconds - second.relativeTimeSeconds);
+		const acceptedIndex = attempts.findIndex((attempt) => attempt.verdict === "OK");
+		if (acceptedIndex < 0) continue;
+		solved++;
+		const accepted = attempts[acceptedIndex];
+		const wrongAttempts = attempts.slice(0, acceptedIndex).filter((attempt) => attempt.verdict !== "COMPILATION_ERROR").length;
+		penalty += Math.floor(accepted.relativeTimeSeconds / 60) + wrongAttempts * 20;
+	}
+	return { solved, penalty };
+}
+
+function estimateVirtualRank(runSummary, standings) {
+	const rankedRows = standings.rows.map((row) => ({
+		rank: row.rank,
+		solved: row.problemResults.filter((result) => result.points > 0).length,
+		penalty: row.penalty,
+	}));
+	return 1 + rankedRows.filter((row) => row.solved > runSummary.solved || (row.solved === runSummary.solved && row.penalty <= runSummary.penalty)).length;
+}
+
+function drawVirtualRatingChart(records) {
+	const bounds = virtualChartWrap.getBoundingClientRect();
+	if (!bounds.width || !records.length) return;
+	const ratio = window.devicePixelRatio || 1;
+	virtualChartCanvas.width = Math.round(bounds.width * ratio);
+	virtualChartCanvas.height = Math.round(bounds.height * ratio);
+	const context = virtualChartCanvas.getContext("2d");
+	context.setTransform(ratio, 0, 0, ratio, 0, 0);
+	const width = bounds.width;
+	const height = bounds.height;
+	const padding = { top: 14, right: 12, bottom: 29, left: 45 };
+	const plotWidth = width - padding.left - padding.right;
+	const plotHeight = height - padding.top - padding.bottom;
+	const values = [virtualRatingStart, ...records.map((record) => record.ratingAfter)];
+	let minimum = Math.floor(Math.min(...values) / 200) * 200;
+	let maximum = Math.ceil(Math.max(...values) / 200) * 200;
+	if (maximum - minimum < 600) {
+		const midpoint = (maximum + minimum) / 2;
+		minimum = Math.max(0, Math.floor((midpoint - 300) / 200) * 200);
+		maximum = minimum + 600;
+	}
+	const valuesWithStart = [virtualRatingStart, ...records.map((record) => record.ratingAfter)];
+	const pointX = (index) => padding.left + (valuesWithStart.length === 1 ? plotWidth / 2 : (index / (valuesWithStart.length - 1)) * plotWidth);
+	const pointY = (rating) => padding.top + ((maximum - rating) / (maximum - minimum)) * plotHeight;
+	context.clearRect(0, 0, width, height);
+	context.font = "10px Consolas, monospace";
+	context.textBaseline = "middle";
+	context.textAlign = "right";
+	for (let tick = minimum; tick <= maximum; tick += 200) {
+		const y = pointY(tick);
+		context.beginPath();
+		context.strokeStyle = "#e4e8ec";
+		context.moveTo(padding.left, y);
+		context.lineTo(width - padding.right, y);
+		context.stroke();
+		context.fillStyle = "#777";
+		context.fillText(String(tick), padding.left - 9, y);
+	}
+	context.beginPath();
+	valuesWithStart.forEach((rating, index) => {
+		if (index === 0) context.moveTo(pointX(index), pointY(rating));
+		else context.lineTo(pointX(index), pointY(rating));
+	});
+	context.strokeStyle = "#3b5998";
+	context.lineWidth = 2;
+	context.lineJoin = "round";
+	context.lineCap = "round";
+	context.stroke();
+	valuesWithStart.forEach((rating, index) => {
+		context.beginPath();
+		context.arc(pointX(index), pointY(rating), index === valuesWithStart.length - 1 ? 4 : 3, 0, Math.PI * 2);
+		context.fillStyle = index === 0 ? "#999" : "#3b5998";
+		context.fill();
+	});
+	const firstDate = records[0].startedAt * 1000;
+	const lastDate = records[records.length - 1].startedAt * 1000;
+	context.textAlign = "center";
+	context.fillStyle = "#777";
+	context.fillText("START · 1500", pointX(0), height - 10);
+	context.fillText(new Date(firstDate).toISOString().slice(0, 10), pointX(1), height - 10);
+	if (records.length > 1) {
+		context.fillText(new Date(lastDate).toISOString().slice(0, 10), pointX(valuesWithStart.length - 1), height - 10);
+	}
+}
+
+async function syncVirtualRating(handle, submissions) {
+	let records = loadVirtualRecords(handle);
+	const runs = new Map();
+	for (const submission of submissions) {
+		const party = submission.author;
+		if (party?.participantType !== "VIRTUAL" || !submission.contestId || !submission.problem?.index) continue;
+		const runId = String(party.participantId || `${submission.contestId}:${party.startTimeSeconds}`);
+		if (!runs.has(runId)) runs.set(runId, { id: runId, contestId: submission.contestId, startedAt: party.startTimeSeconds, submissions: [] });
+		runs.get(runId).submissions.push(submission);
+	}
+	if (!runs.size) {
+		renderVirtualRating(handle, records, "No new virtual submissions found in the latest 1,000 submissions.");
+		return;
+	}
+
+	renderVirtualRating(handle, records, "Found virtual submissions; checking contest results...");
+	try {
+		const contests = await getApiResult("contest.list", { gym: "false" });
+		const eligibleContests = new Map(contests
+			.filter((contest) => contest.startTimeSeconds >= archiveStart && contest.startTimeSeconds < archiveEnd && /\bdiv(?:ision)?\.?\s*1\b/i.test(contest.name))
+			.map((contest) => [contest.id, contest]));
+		let added = 0;
+		let failed = 0;
+		for (const run of runs.values()) {
+			const contest = eligibleContests.get(Number(run.contestId));
+			if (!contest) continue;
+			const lastSubmission = Math.max(...run.submissions.map((submission) => submission.creationTimeSeconds));
+			const existing = records.find((record) => record.id === run.id);
+			if (existing && existing.lastSubmission >= lastSubmission) continue;
+			try {
+				const [standings, ratingChanges] = await Promise.all([
+					getApiResult("contest.standings", { contestId: String(run.contestId) }),
+					getApiResult("contest.ratingChanges", { contestId: String(run.contestId) }),
+				]);
+				const runSummary = summarizeVirtualRun(run.submissions);
+				const estimatedRank = estimateVirtualRank(runSummary, standings);
+				const performance = estimateVirtualPerformance(estimatedRank, ratingChanges);
+				if (performance === null) {
+					failed++;
+					continue;
+				}
+				const record = {
+					id: run.id,
+					contestId: run.contestId,
+					contestName: contest.name,
+					startedAt: run.startedAt || Math.floor(run.submissions[0].creationTimeSeconds),
+					lastSubmission,
+					solved: runSummary.solved,
+					problemCount: standings.problems.length,
+					estimatedRank,
+					performance,
+				};
+				const previousIndex = records.findIndex((item) => item.id === record.id);
+				if (previousIndex >= 0) records[previousIndex] = record;
+				else records.push(record);
+				added++;
+			} catch {
+				failed++;
+			}
+		}
+		records = recalculateVirtualRatings(records);
+		const saved = saveVirtualRecords(handle, records);
+		const statusText = failed
+			? `${added} run${added === 1 ? "" : "s"} updated; ${failed} could not be estimated.`
+			: added
+				? `${added} virtual run${added === 1 ? "" : "s"} synced. History is saved in this browser.`
+				: "No new runs found. History is saved in this browser.";
+		renderVirtualRating(handle, records, saved ? statusText : `${statusText} Browser storage is unavailable.`);
+	} catch {
+		renderVirtualRating(handle, records, "Could not sync virtual results. Check your connection and search again.");
+	}
 }
 
 function renderRatingChart(ratings) {
