@@ -31,7 +31,7 @@
 				<div class="search-heading-row">
 					<div>
 						<h1 id="page-title">Codeforces profile explorer</h1>
-						<p class="intro">Rating history, contests, and recent submissions for any public handle.</p>
+						<p class="intro">Profile stats, virtual Div. 1 rating, and recent submissions for any public handle.</p>
 					</div>
 				</div>
 				<form class="search-form" id="search-form">
@@ -77,14 +77,10 @@
 					<div class="stat"><span class="metric-label">REGISTERED</span><strong id="profile-registered">-</strong><span class="stat-detail">on Codeforces</span></div>
 				</div>
 
-				<div class="section-heading"><div><span class="section-kicker">01 / PERFORMANCE</span><h2>Rating history</h2></div><span class="section-detail" id="rating-summary"></span></div>
-				<div class="chart-panel">
-					<div class="chart-legend"><span class="legend-mark"></span> RATING <span class="chart-spacer"></span><span id="chart-range"></span></div>
-					<div class="chart-wrap" id="chart-wrap"><canvas id="rating-chart" role="img" aria-label="Codeforces rating history chart"></canvas><div class="chart-tooltip" id="chart-tooltip" hidden></div></div>
-					<div class="chart-empty" id="chart-empty" hidden>No rated contests yet. The rating graph will appear after the first rated contest.</div>
+				<div class="section-heading virtual-heading">
+					<div><span class="section-kicker">01 / VIRTUAL CONTESTS</span><h2>Virtual rating</h2></div>
+					<div class="virtual-rating-heading-summary"><span class="virtual-current-rating" id="virtual-current-rating">1500</span><span class="virtual-rank-name" id="virtual-rank-name">Newbie</span><span class="section-detail" id="virtual-rating-summary">0 runs · starts at 1500</span></div>
 				</div>
-
-				<div class="section-heading virtual-heading"><div><span class="section-kicker">02 / VIRTUAL CONTESTS</span><h2>Virtual rating</h2></div><span class="section-detail" id="virtual-rating-summary">Starts at 1500</span></div>
 				<p class="virtual-explanation">Unofficial estimate: rank is approximated from accepted problems against official standings, then performance is inferred from rated contestants. Rating change = (performance − previous virtual rating) / 4, rounded to the nearest integer.</p>
 				<div class="virtual-sync-status" id="virtual-sync-status" role="status" aria-live="polite">Virtual runs are checked when you look up a profile.</div>
 				<div class="chart-panel">
@@ -98,13 +94,7 @@
 					<div class="table-empty" id="virtual-result-empty">No virtual results saved yet.</div>
 				</div>
 
-				<div class="section-heading contest-heading"><div><span class="section-kicker">03 / COMPETITION</span><h2>Contest history</h2></div><span class="section-detail" id="contest-summary"></span></div>
-				<div class="table-shell">
-					<table><thead><tr><th>CONTEST</th><th>DATE</th><th>RANK</th><th>CHANGE</th><th>RATING AFTER</th></tr></thead><tbody id="contest-rows"></tbody></table>
-					<div class="table-empty" id="contest-empty" hidden>No rated contest history available.</div>
-				</div>
-
-				<div class="section-heading submission-heading"><div><span class="section-kicker">04 / RECENT ACTIVITY</span><h2>Latest submissions</h2></div><a class="all-submissions" id="all-submissions-link" href="#" target="_blank" rel="noreferrer">ALL SUBMISSIONS <span aria-hidden="true">↗</span></a></div>
+				<div class="section-heading submission-heading"><div><span class="section-kicker">02 / RECENT ACTIVITY</span><h2>Latest submissions</h2></div><a class="all-submissions" id="all-submissions-link" href="#" target="_blank" rel="noreferrer">ALL SUBMISSIONS <span aria-hidden="true">↗</span></a></div>
 				<div class="table-shell submission-shell">
 					<table><thead><tr><th>PROBLEM</th><th>VERDICT</th><th>LANGUAGE</th><th>WHEN</th></tr></thead><tbody id="submission-rows"></tbody></table>
 					<div class="table-empty" id="submission-empty" hidden>No recent submissions found.</div>

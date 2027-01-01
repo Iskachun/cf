@@ -122,14 +122,17 @@ h1 span { color: var(--green); }
 .chart-panel { padding: 15px 16px 12px; background: #fff; border: 1px solid var(--line); border-radius: 0; }
 .chart-legend { height: 14px; display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 8px; }
 .legend-mark { width: 13px; height: 2px; background: var(--green); }
-.virtual-rating-mark { background: #3b5998; }
+.virtual-rating-mark { background: var(--green); }
 .performance-legend-mark { width: 8px; height: 8px; margin-left: 9px; border: 2px solid #dc8733; border-radius: 50%; }
 .chart-spacer { flex: 1; }
 .chart-wrap { height: 220px; position: relative; margin-top: 8px; }
-#rating-chart { width: 100%; height: 100%; display: block; }
-#virtual-rating-chart { width: 100%; height: 100%; display: block; outline-color: #3b5998; }
+#virtual-rating-chart { width: 100%; height: 100%; display: block; outline-color: var(--green); }
 .chart-tooltip { position: absolute; z-index: 1; padding: 7px 9px; pointer-events: none; border: 1px solid var(--line); border-radius: 3px; background: white; box-shadow: 0 3px 12px #17232118; color: var(--ink); font-family: var(--mono); font-size: 10px; white-space: nowrap; }
 .virtual-chart-tooltip { max-width: min(340px, calc(100vw - 40px)); white-space: pre-line; line-height: 1.55; }
+.virtual-rating-heading-summary { display: flex; align-items: baseline; gap: 12px; }
+.virtual-current-rating { font-family: var(--mono); font-size: 22px; font-weight: 700; }
+.virtual-rank-name { font-size: 14px; font-weight: 700; }
+.cf-rating-value { font-weight: 700; }
 .chart-empty { min-height: 160px; display: grid; place-items: center; color: var(--muted); font-size: 12px; text-align: center; }
 .contest-heading { margin-top: 34px; }
 .table-shell { overflow-x: auto; background: var(--white); border: 1px solid var(--line); border-radius: 0; }
