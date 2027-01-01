@@ -25,6 +25,7 @@ let divisionOneContests = null;
 const archiveStart = Date.UTC(2016, 0, 1) / 1000;
 const archiveEnd = Date.UTC(2024, 0, 1) / 1000;
 const virtualRatingStart = 1500;
+const virtualSubmissionPageSize = 10000;
 
 function colorForRating(rating) {
 	if (rating >= 2400) return "#e94f35";
@@ -187,8 +188,8 @@ function renderProfile(user, ratings, submissions, secondaryErrors) {
 	renderRatingChart(ratings);
 	renderContests(ratings);
 	renderSubmissions(submissions.slice(0, 8));
-	renderVirtualRating(user.handle, loadVirtualRecords(user.handle), "Checking recent virtual submissions...");
-	syncVirtualRating(user.handle, submissions);
+	renderVirtualRating(user.handle, loadVirtualRecords(user.handle), "Scanning full submission history...");
+	syncVirtualRating(user.handle);
 	if (secondaryErrors.length) setMessage(`Profile loaded, but ${secondaryErrors.join(" and ")} could not be fetched.`, "info");
 	else setMessage("");
 }
@@ -266,6 +267,61 @@ function saveVirtualRecords(handle, records) {
 	} catch {
 		return false;
 	}
+}
+
+function virtualCheckpointKey(handle) {
+	return `cf-scope-virtual-checkpoint:${handle.toLocaleLowerCase()}`;
+}
+
+function loadVirtualCheckpoint(handle) {
+	try {
+		const value = Number(localStorage.getItem(virtualCheckpointKey(handle)));
+		return Number.isFinite(value) && value > 0 ? value : null;
+	} catch {
+		return null;
+	}
+}
+
+function saveVirtualCheckpoint(handle, timestamp) {
+	try {
+		localStorage.setItem(virtualCheckpointKey(handle), String(timestamp));
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+async function scanVirtualSubmissions(handle, onProgress) {
+	const checkpoint = loadVirtualCheckpoint(handle);
+	const virtualSubmissions = [];
+	let from = 1;
+	let scannedCount = 0;
+	let newestScanned = null;
+	let reachedCheckpoint = false;
+
+	while (true) {
+		const page = await getApiResult("user.status", {
+			handle,
+			from: String(from),
+			count: String(virtualSubmissionPageSize),
+		});
+		if (!page.length) break;
+
+		scannedCount += page.length;
+		if (newestScanned === null) newestScanned = page[0].creationTimeSeconds;
+		virtualSubmissions.push(...page.filter((submission) => submission.author?.participantType === "VIRTUAL"));
+		onProgress(scannedCount);
+
+		if (checkpoint !== null && page.some((submission) => submission.creationTimeSeconds <= checkpoint)) {
+			reachedCheckpoint = true;
+			break;
+		}
+		if (page.length < virtualSubmissionPageSize) break;
+		from += page.length;
+	}
+
+	if (!reachedCheckpoint && newestScanned !== null) saveVirtualCheckpoint(handle, newestScanned);
+	return { submissions: virtualSubmissions, scannedCount };
 }
 
 function recalculateVirtualRatings(records) {
@@ -471,23 +527,27 @@ function showVirtualChartTooltip(event) {
 	virtualChartTooltip.style.top = `${Math.max(4, Math.min(rect.height - virtualChartTooltip.offsetHeight - 4, y + 12))}px`;
 }
 
-async function syncVirtualRating(handle, submissions) {
+async function syncVirtualRating(handle) {
 	let records = loadVirtualRecords(handle);
-	const runs = new Map();
-	for (const submission of submissions) {
+	renderVirtualRating(handle, records, "Scanning full submission history...");
+	try {
+		const { submissions, scannedCount } = await scanVirtualSubmissions(handle, (count) => {
+			renderVirtualRating(handle, records, `Scanning submissions · ${count.toLocaleString()} checked...`);
+		});
+		const runs = new Map();
+		for (const submission of submissions) {
 		const party = submission.author;
 		if (party?.participantType !== "VIRTUAL" || !submission.contestId || !submission.problem?.index) continue;
 		const runId = String(party.participantId || `${submission.contestId}:${party.startTimeSeconds}`);
 		if (!runs.has(runId)) runs.set(runId, { id: runId, contestId: submission.contestId, startedAt: party.startTimeSeconds, submissions: [] });
 		runs.get(runId).submissions.push(submission);
-	}
-	if (!runs.size) {
-		renderVirtualRating(handle, records, "No new virtual submissions found in the latest 1,000 submissions.");
-		return;
-	}
+		}
+		if (!runs.size) {
+			renderVirtualRating(handle, records, `Scanned ${scannedCount.toLocaleString()} submissions; no virtual runs found.`);
+			return;
+		}
 
-	renderVirtualRating(handle, records, "Found virtual submissions; checking contest results...");
-	try {
+		renderVirtualRating(handle, records, "Found virtual submissions; checking contest results...");
 		const contests = await getApiResult("contest.list", { gym: "false" });
 		const eligibleContests = new Map(contests
 			.filter((contest) => contest.startTimeSeconds >= archiveStart && contest.startTimeSeconds < archiveEnd && /\bdiv(?:ision)?\.?\s*1\b/i.test(contest.name))
