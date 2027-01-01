@@ -10,6 +10,7 @@ const chartWrap = document.querySelector("#chart-wrap");
 const chartTooltip = document.querySelector("#chart-tooltip");
 const virtualChartCanvas = document.querySelector("#virtual-rating-chart");
 const virtualChartWrap = document.querySelector("#virtual-chart-wrap");
+const virtualChartTooltip = document.querySelector("#virtual-chart-tooltip");
 const profileView = document.querySelector("#profile-view");
 const archiveView = document.querySelector("#archive-view");
 const archiveRows = document.querySelector("#archive-rows");
@@ -18,6 +19,7 @@ const archiveState = document.querySelector("#archive-state");
 const archiveSearch = document.querySelector("#archive-search");
 const archiveYear = document.querySelector("#archive-year");
 let activeRatings = [];
+let activeVirtualRecords = [];
 let divisionOneContests = null;
 
 const archiveStart = Date.UTC(2016, 0, 1) / 1000;
@@ -284,6 +286,7 @@ function renderVirtualRating(handle, records, statusText) {
 	const tbody = document.querySelector("#virtual-result-rows");
 	const tableEmpty = document.querySelector("#virtual-result-empty");
 	const ordered = [...records].sort((first, second) => first.startedAt - second.startedAt || first.id.localeCompare(second.id));
+	activeVirtualRecords = ordered;
 	status.textContent = statusText;
 	summary.textContent = `${ordered.length} ${ordered.length === 1 ? "run" : "runs"} · starts at 1500`;
 	virtualChartCanvas.hidden = ordered.length === 0;
@@ -352,6 +355,18 @@ function estimateVirtualRank(runSummary, standings) {
 	return 1 + rankedRows.filter((row) => row.solved > runSummary.solved || (row.solved === runSummary.solved && row.penalty <= runSummary.penalty)).length;
 }
 
+function getVirtualChartBounds(records) {
+	const values = [virtualRatingStart, ...records.flatMap((record) => [record.performance, record.ratingAfter])];
+	let minimum = Math.floor(Math.min(...values) / 200) * 200;
+	let maximum = Math.ceil(Math.max(...values) / 200) * 200;
+	if (maximum - minimum < 600) {
+		const midpoint = (maximum + minimum) / 2;
+		minimum = Math.max(0, Math.floor((midpoint - 300) / 200) * 200);
+		maximum = minimum + 600;
+	}
+	return { minimum, maximum };
+}
+
 function drawVirtualRatingChart(records) {
 	const bounds = virtualChartWrap.getBoundingClientRect();
 	if (!bounds.width || !records.length) return;
@@ -365,16 +380,9 @@ function drawVirtualRatingChart(records) {
 	const padding = { top: 14, right: 12, bottom: 29, left: 45 };
 	const plotWidth = width - padding.left - padding.right;
 	const plotHeight = height - padding.top - padding.bottom;
-	const values = [virtualRatingStart, ...records.map((record) => record.ratingAfter)];
-	let minimum = Math.floor(Math.min(...values) / 200) * 200;
-	let maximum = Math.ceil(Math.max(...values) / 200) * 200;
-	if (maximum - minimum < 600) {
-		const midpoint = (maximum + minimum) / 2;
-		minimum = Math.max(0, Math.floor((midpoint - 300) / 200) * 200);
-		maximum = minimum + 600;
-	}
+	const { minimum, maximum } = getVirtualChartBounds(records);
 	const valuesWithStart = [virtualRatingStart, ...records.map((record) => record.ratingAfter)];
-	const pointX = (index) => padding.left + (valuesWithStart.length === 1 ? plotWidth / 2 : (index / (valuesWithStart.length - 1)) * plotWidth);
+	const pointX = (index) => padding.left + (index / (valuesWithStart.length - 1)) * plotWidth;
 	const pointY = (rating) => padding.top + ((maximum - rating) / (maximum - minimum)) * plotHeight;
 	context.clearRect(0, 0, width, height);
 	context.font = "10px Consolas, monospace";
@@ -402,9 +410,23 @@ function drawVirtualRatingChart(records) {
 	context.stroke();
 	valuesWithStart.forEach((rating, index) => {
 		context.beginPath();
-		context.arc(pointX(index), pointY(rating), index === valuesWithStart.length - 1 ? 4 : 3, 0, Math.PI * 2);
+		context.arc(pointX(index) + (index ? 4 : 0), pointY(rating), index === 0 ? 3 : 4, 0, Math.PI * 2);
 		context.fillStyle = index === 0 ? "#999" : "#3b5998";
 		context.fill();
+		if (index) {
+			context.strokeStyle = "#fff";
+			context.lineWidth = 2;
+			context.stroke();
+		}
+	});
+	records.forEach((record, index) => {
+		context.beginPath();
+		context.arc(pointX(index + 1) - 4, pointY(record.performance), 4, 0, Math.PI * 2);
+		context.fillStyle = "#dc8733";
+		context.fill();
+		context.strokeStyle = "#fff";
+		context.lineWidth = 2;
+		context.stroke();
 	});
 	const firstDate = records[0].startedAt * 1000;
 	const lastDate = records[records.length - 1].startedAt * 1000;
@@ -415,6 +437,38 @@ function drawVirtualRatingChart(records) {
 	if (records.length > 1) {
 		context.fillText(new Date(lastDate).toISOString().slice(0, 10), pointX(valuesWithStart.length - 1), height - 10);
 	}
+}
+
+function showVirtualChartTooltip(event) {
+	if (!activeVirtualRecords.length) return;
+	const rect = virtualChartCanvas.getBoundingClientRect();
+	const x = event.clientX - rect.left;
+	const y = event.clientY - rect.top;
+	const padding = { top: 14, right: 12, bottom: 29, left: 45 };
+	const plotWidth = rect.width - padding.left - padding.right;
+	const plotHeight = rect.height - padding.top - padding.bottom;
+	const { minimum, maximum } = getVirtualChartBounds(activeVirtualRecords);
+	const pointY = (rating) => padding.top + ((maximum - rating) / (maximum - minimum)) * plotHeight;
+	let closest = null;
+	for (let index = 0; index < activeVirtualRecords.length; index++) {
+		const record = activeVirtualRecords[index];
+		const centerX = padding.left + ((index + 1) / activeVirtualRecords.length) * plotWidth;
+		const ratingDistance = Math.hypot(x - (centerX + 4), y - pointY(record.ratingAfter));
+		const performanceDistance = Math.hypot(x - (centerX - 4), y - pointY(record.performance));
+		const distance = Math.min(ratingDistance, performanceDistance);
+		if (!closest || distance < closest.distance) closest = { record, distance };
+	}
+	if (!closest || closest.distance > 16) {
+		virtualChartTooltip.hidden = true;
+		return;
+	}
+	const { record } = closest;
+	const virtualDate = new Date(record.startedAt * 1000).toISOString().slice(0, 10);
+	const change = record.change > 0 ? `+${record.change}` : String(record.change);
+	virtualChartTooltip.textContent = `${record.contestName}\nVirtual date: ${virtualDate}\nPerformance: ${record.performance}\nRating: ${record.ratingBefore} → ${record.ratingAfter} (${change})`;
+	virtualChartTooltip.hidden = false;
+	virtualChartTooltip.style.left = `${Math.max(4, Math.min(rect.width - virtualChartTooltip.offsetWidth - 4, x + 12))}px`;
+	virtualChartTooltip.style.top = `${Math.max(4, Math.min(rect.height - virtualChartTooltip.offsetHeight - 4, y + 12))}px`;
 }
 
 async function syncVirtualRating(handle, submissions) {
@@ -644,7 +698,10 @@ document.querySelectorAll("[data-example]").forEach((button) => {
 
 chartCanvas.addEventListener("pointermove", showChartTooltip);
 chartCanvas.addEventListener("pointerleave", () => { chartTooltip.hidden = true; });
+virtualChartCanvas.addEventListener("pointermove", showVirtualChartTooltip);
+virtualChartCanvas.addEventListener("pointerleave", () => { virtualChartTooltip.hidden = true; });
 window.addEventListener("resize", () => {
 	if (!profilePanel.hidden && activeRatings.length) drawRatingChart();
+	if (!profilePanel.hidden && activeVirtualRecords.length) drawVirtualRatingChart(activeVirtualRecords);
 });
 
