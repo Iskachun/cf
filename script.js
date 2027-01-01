@@ -22,6 +22,9 @@ const archiveStart = Date.UTC(2016, 0, 1) / 1000;
 const archiveEnd = Date.UTC(2024, 0, 1) / 1000;
 const virtualRatingStart = 1500;
 const virtualSubmissionPageSize = 10000;
+const apiRequestIntervalMs = 2100;
+let apiRequestQueue = Promise.resolve();
+let lastApiRequestStarted = 0;
 
 function colorForRating(rating) {
 	if (rating >= 2400) return "#ff0000";
@@ -59,11 +62,31 @@ function formatDate(timestamp, options = { year: "numeric", month: "short", day:
 
 async function getApiResult(method, parameters) {
 	const query = new URLSearchParams(parameters);
-	const response = await fetch(`${API_BASE}/${method}?${query}`);
-	const result = await response.json().catch(() => null);
-	if (!response.ok) throw new Error(result?.comment || `Codeforces returned HTTP ${response.status}.`);
-	if (result.status !== "OK") throw new Error(result.comment || "Codeforces could not complete this request.");
-	return result.result;
+	const url = `${API_BASE}/${method}?${query}`;
+	for (let attempt = 0; attempt < 3; attempt++) {
+		const slot = apiRequestQueue.then(async () => {
+			const wait = Math.max(0, apiRequestIntervalMs - (Date.now() - lastApiRequestStarted));
+			if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+			lastApiRequestStarted = Date.now();
+		});
+		apiRequestQueue = slot.catch(() => {});
+		await slot;
+
+		const response = await fetch(url);
+		const result = await response.json().catch(() => null);
+		if ((response.status === 429 || response.status === 503) && attempt < 2) {
+			const retryAfter = Number(response.headers.get("Retry-After"));
+			const delay = Number.isFinite(retryAfter) && retryAfter > 0
+				? retryAfter * 1000
+				: apiRequestIntervalMs * (attempt + 1);
+			await new Promise((resolve) => setTimeout(resolve, delay));
+			continue;
+		}
+		if (!response.ok) throw new Error(result?.comment || `Codeforces returned HTTP ${response.status}.`);
+		if (result.status !== "OK") throw new Error(result.comment || "Codeforces could not complete this request.");
+		return result.result;
+	}
+	throw new Error("Codeforces is temporarily rate-limiting requests. Please try again shortly.");
 }
 
 function isDivisionOneContest(contest) {
@@ -565,7 +588,8 @@ async function syncVirtualRating(handle) {
 		}
 		let added = 0;
 		let unavailable = 0;
-		for (const run of matchingRuns) {
+		for (const [runIndex, run] of matchingRuns.entries()) {
+			renderVirtualRating(handle, records, `Estimating Div. 1 runs · ${runIndex + 1} of ${matchingRuns.length}...`);
 			const contest = eligibleContests.get(Number(run.contestId));
 			const lastSubmission = Math.max(...run.submissions.map((submission) => submission.creationTimeSeconds));
 			const existing = records.find((record) => record.id === run.id);
@@ -627,8 +651,11 @@ async function syncVirtualRating(handle) {
 		const saved = saveVirtualRecords(handle, records);
 		const statusText = `Scanned ${scannedCount.toLocaleString()} submissions; found ${matchingRuns.length} Div. 1 runs from ${virtualSubmissionCount.toLocaleString()} submissions. ${added} updated; ${unavailable} without an estimate.`;
 		renderVirtualRating(handle, records, saved ? statusText : `${statusText} Browser storage is unavailable.`);
-	} catch {
-		renderVirtualRating(handle, records, "Could not sync virtual results. Check your connection and search again.");
+	} catch (error) {
+		const reason = error instanceof TypeError
+			? "Could not reach the Codeforces API. Check your connection and try again."
+			: error.message;
+		renderVirtualRating(handle, records, `Virtual sync paused: ${reason}`);
 	}
 }
 
