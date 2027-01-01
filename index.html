@@ -3,7 +3,7 @@
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-		<meta name="theme-color" content="#f6f7f4" />
+		<meta name="theme-color" content="#ffffff" />
 		<title>CF Scope - Codeforces profile explorer</title>
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -17,22 +17,21 @@
 				<span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
 				<span>cf<span class="brand-light">scope</span></span>
 			</a>
+			<nav class="main-nav" aria-label="Main views">
+				<button class="nav-tab is-active" type="button" data-view="profile" aria-pressed="true">Profile</button>
+				<button class="nav-tab" type="button" data-view="archive" aria-pressed="false">Div. 1 archive</button>
+			</nav>
 			<div class="topbar-note"><span class="live-dot"></span> CODEFORCES PROFILE EXPLORER</div>
 			<a class="source-link" href="https://codeforces.com" target="_blank" rel="noreferrer">Codeforces <span aria-hidden="true">↗</span></a>
 		</header>
 
 		<main>
+		<div class="page-view" id="profile-view">
 			<section class="search-section" aria-labelledby="page-title">
-				<div class="eyebrow"><span class="eyebrow-line"></span> COMPETITIVE PROGRAMMING, IN CONTEXT</div>
 				<div class="search-heading-row">
 					<div>
-						<h1 id="page-title">One handle.<br /><span>The whole picture.</span></h1>
-						<p class="intro">Explore a competitor's rating journey, contest history, and latest submissions.</p>
-					</div>
-					<div class="search-aside" aria-hidden="true">
-						<span class="aside-number">01</span>
-						<span class="aside-rule"></span>
-						<span class="aside-label">PUBLIC<br />PROFILE DATA</span>
+						<h1 id="page-title">Codeforces profile explorer</h1>
+						<p class="intro">Rating history, contests, and recent submissions for any public handle.</p>
 					</div>
 				</div>
 				<form class="search-form" id="search-form">
@@ -41,7 +40,7 @@
 					<input id="handle-input" name="handle" type="text" placeholder="Enter a Codeforces handle" autocomplete="off" autocapitalize="none" spellcheck="false" required />
 					<button type="submit" id="search-button"><span>Explore profile</span><span class="button-arrow" aria-hidden="true">↗</span></button>
 				</form>
-				<div class="search-meta"><span>TRY A HANDLE</span><button class="example-button" type="button" data-example="tourist">tourist</button><span class="meta-separator">/</span><button class="example-button" type="button" data-example="Benq">Benq</button><span class="meta-spacer"></span><span class="api-note"><span class="api-dot"></span> LIVE DATA FROM CODEFORCES API</span></div>
+				<div class="search-meta"><span>EXAMPLES:</span><button class="example-button" type="button" data-example="tourist">tourist</button><span class="meta-separator">|</span><button class="example-button" type="button" data-example="Benq">Benq</button><span class="meta-spacer"></span><span class="api-note"><span class="api-dot"></span> LIVE DATA FROM CODEFORCES API</span></div>
 				<p class="search-message" id="search-message" role="status" aria-live="polite"></p>
 			</section>
 
@@ -98,6 +97,28 @@
 				</div>
 				<footer class="profile-footer"><span>DATA PROVIDED BY CODEFORCES</span><span>PUBLIC API <i class="api-dot"></i></span></footer>
 			</section>
+		</div>
+
+		<section class="archive-view" id="archive-view" aria-labelledby="archive-title" hidden>
+			<div class="archive-heading">
+				<div>
+					<div class="archive-breadcrumb">CONTESTS <span>/</span> DIVISION 1</div>
+					<h1 id="archive-title">Division 1 contest archive</h1>
+					<p class="intro">Contests explicitly marked Div. 1, including Div. 1 Only and combined Div. 1 + Div. 2 rounds.</p>
+				</div>
+				<div class="archive-date-range"><span>DATE RANGE</span><strong>01 Jan 2016 — 31 Dec 2023</strong><small>Based on contest start time (UTC)</small></div>
+			</div>
+			<div class="archive-toolbar">
+				<label class="archive-search"><span aria-hidden="true">⌕</span><span class="sr-only">Search contests</span><input id="archive-search" type="search" placeholder="Search contest names" autocomplete="off" /></label>
+				<label class="year-filter"><span>YEAR</span><select id="archive-year"><option value="all">All years</option></select></label>
+				<div class="archive-count" id="archive-count" role="status" aria-live="polite">Loading contests...</div>
+			</div>
+			<div class="archive-table-shell">
+				<table class="archive-table"><thead><tr><th>CONTEST</th><th>DATE (UTC)</th><th>TYPE</th></tr></thead><tbody id="archive-rows"></tbody></table>
+				<div class="archive-state" id="archive-state" hidden></div>
+			</div>
+			<p class="archive-footnote">Source: Codeforces public contest API. The date window includes all contest start times from 2016-01-01 through 2023-12-31 UTC.</p>
+		</section>
 
 			<footer class="site-footer"><span>CF SCOPE <span class="footer-dot">·</span> AN INDEPENDENT PROFILE EXPLORER</span><span>DATA IS PUBLICLY AVAILABLE THROUGH THE CODEFORCES API</span></footer>
 		</main>

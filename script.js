@@ -8,7 +8,18 @@ const profilePanel = document.querySelector("#profile-panel");
 const chartCanvas = document.querySelector("#rating-chart");
 const chartWrap = document.querySelector("#chart-wrap");
 const chartTooltip = document.querySelector("#chart-tooltip");
+const profileView = document.querySelector("#profile-view");
+const archiveView = document.querySelector("#archive-view");
+const archiveRows = document.querySelector("#archive-rows");
+const archiveCount = document.querySelector("#archive-count");
+const archiveState = document.querySelector("#archive-state");
+const archiveSearch = document.querySelector("#archive-search");
+const archiveYear = document.querySelector("#archive-year");
 let activeRatings = [];
+let divisionOneContests = null;
+
+const archiveStart = Date.UTC(2016, 0, 1) / 1000;
+const archiveEnd = Date.UTC(2024, 0, 1) / 1000;
 
 function colorForRating(rating) {
 	if (rating >= 2400) return "#e94f35";
@@ -47,6 +58,73 @@ async function getApiResult(method, parameters) {
 	if (!response.ok) throw new Error(result?.comment || `Codeforces returned HTTP ${response.status}.`);
 	if (result.status !== "OK") throw new Error(result.comment || "Codeforces could not complete this request.");
 	return result.result;
+}
+
+function showView(view) {
+	const showArchive = view === "archive";
+	profileView.hidden = showArchive;
+	archiveView.hidden = !showArchive;
+	document.querySelectorAll(".nav-tab").forEach((tab) => {
+		const active = tab.dataset.view === view;
+		tab.classList.toggle("is-active", active);
+		tab.setAttribute("aria-pressed", String(active));
+	});
+	if (showArchive) loadDivisionOneContests();
+}
+
+function renderDivisionOneContests() {
+	if (!divisionOneContests) return;
+	const query = archiveSearch.value.trim().toLocaleLowerCase();
+	const selectedYear = archiveYear.value;
+	const filtered = divisionOneContests.filter((contest) => {
+		const year = new Date(contest.startTimeSeconds * 1000).getUTCFullYear();
+		return (selectedYear === "all" || year === Number(selectedYear)) && contest.name.toLocaleLowerCase().includes(query);
+	});
+	archiveCount.textContent = `${filtered.length.toLocaleString()} of ${divisionOneContests.length.toLocaleString()} contests`;
+	archiveState.hidden = filtered.length > 0;
+	archiveRows.innerHTML = "";
+	if (!filtered.length) {
+		archiveState.textContent = "No Division 1 contests match these filters.";
+		return;
+	}
+	archiveRows.innerHTML = filtered.map((contest) => {
+		const date = new Date(contest.startTimeSeconds * 1000);
+		const dateText = date.toISOString().slice(0, 10);
+		const year = date.getUTCFullYear();
+		return `<tr>
+			<td><a href="https://codeforces.com/contest/${encodeURIComponent(contest.id)}" target="_blank" rel="noreferrer">${escapeHtml(contest.name)}</a></td>
+			<td>${dateText}</td>
+			<td><span class="contest-type">${escapeHtml(contest.type || "CF")}</span><span class="contest-year">${year}</span></td>
+		</tr>`;
+	}).join("");
+}
+
+async function loadDivisionOneContests() {
+	if (divisionOneContests) {
+		renderDivisionOneContests();
+		return;
+	}
+	archiveCount.textContent = "Loading contests...";
+	archiveState.hidden = true;
+	try {
+		const contests = await getApiResult("contest.list", { gym: "false" });
+		divisionOneContests = contests
+			.filter((contest) => contest.startTimeSeconds >= archiveStart && contest.startTimeSeconds < archiveEnd && /\bdiv(?:ision)?\.?\s*1\b/i.test(contest.name))
+			.sort((first, second) => second.startTimeSeconds - first.startTimeSeconds);
+		for (let year = 2016; year <= 2023; year++) {
+			const option = document.createElement("option");
+			option.value = String(year);
+			option.textContent = String(year);
+			archiveYear.append(option);
+		}
+		renderDivisionOneContests();
+	} catch (error) {
+		archiveCount.textContent = "Contest archive unavailable";
+		archiveState.textContent = error instanceof TypeError
+			? "Could not reach the Codeforces API. Check your connection and try again."
+			: error.message;
+		archiveState.hidden = false;
+	}
 }
 
 function setLoading(loading) {
@@ -295,8 +373,16 @@ async function search(handle) {
 
 form.addEventListener("submit", (event) => {
 	event.preventDefault();
+	showView("profile");
 	search(input.value);
 });
+
+document.querySelectorAll(".nav-tab").forEach((tab) => {
+	tab.addEventListener("click", () => showView(tab.dataset.view));
+});
+
+archiveSearch.addEventListener("input", renderDivisionOneContests);
+archiveYear.addEventListener("change", renderDivisionOneContests);
 
 document.querySelectorAll("[data-example]").forEach((button) => {
 	button.addEventListener("click", () => {
