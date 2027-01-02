@@ -15,6 +15,7 @@ const archiveCount = document.querySelector("#archive-count");
 const archiveState = document.querySelector("#archive-state");
 const archiveSearch = document.querySelector("#archive-search");
 const archiveYear = document.querySelector("#archive-year");
+const archiveCompletionFilter = document.querySelector("#archive-completion-filter");
 const archiveHandleForm = document.querySelector("#archive-handle-form");
 const archiveHandleInput = document.querySelector("#archive-handle");
 const archiveHandleButton = document.querySelector("#archive-handle-button");
@@ -99,6 +100,7 @@ function syncHandleInputs(source, value) {
 	if (archiveDoneHandle?.toLocaleLowerCase() !== value.trim().toLocaleLowerCase()) {
 		archiveDoneHandle = null;
 		archiveDoneContestIds = null;
+		archiveCompletionFilter.value = "all";
 		archiveHandleStatus.textContent = "Submit a handle to mark its virtual contests.";
 		renderDivisionOneContests();
 	}
@@ -156,9 +158,15 @@ function renderDivisionOneContests() {
 	if (!divisionOneContests) return;
 	const query = archiveSearch.value.trim().toLocaleLowerCase();
 	const selectedYear = archiveYear.value;
+	const hasCurrentHandle = archiveDoneContestIds !== null && archiveDoneHandle?.toLocaleLowerCase() === archiveHandleInput.value.trim().toLocaleLowerCase();
+	archiveCompletionFilter.disabled = !hasCurrentHandle;
+	if (!hasCurrentHandle) archiveCompletionFilter.value = "all";
+	const selectedCompletion = hasCurrentHandle ? archiveCompletionFilter.value : "all";
 	const filtered = divisionOneContests.filter((contest) => {
 		const year = new Date(contest.startTimeSeconds * 1000).getUTCFullYear();
-		return (selectedYear === "all" || year === Number(selectedYear)) && contest.name.toLocaleLowerCase().includes(query);
+		const done = hasCurrentHandle && archiveDoneContestIds.has(contest.id);
+		const completionMatches = selectedCompletion === "all" || (selectedCompletion === "done" ? done : !done);
+		return (selectedYear === "all" || year === Number(selectedYear)) && contest.name.toLocaleLowerCase().includes(query) && completionMatches;
 	});
 	archiveCount.textContent = `${filtered.length.toLocaleString()} of ${divisionOneContests.length.toLocaleString()} contests`;
 	archiveState.hidden = filtered.length > 0;
@@ -181,6 +189,7 @@ function renderDivisionOneContests() {
 		const ratingStatus = unrated ? "Unrated" : "Rated";
 		const handleStatus = !hasCurrentHandle ? "Add handle" : handleDone ? "Done" : "Not done";
 		return `<tr class="${handleDone ? "archive-row-done" : ""}">
+			<td class="archive-number">${divisionOneContests.indexOf(contest) + 1}</td>
 			<td><a href="https://codeforces.com/contest/${encodeURIComponent(contest.id)}" target="_blank" rel="noreferrer">${escapeHtml(contest.name)}</a></td>
 			<td>${dateText}</td>
 			<td><span class="contest-type">${escapeHtml(contest.type || "CF")}</span><span class="contest-year">${year}</span></td>
@@ -791,6 +800,7 @@ document.querySelectorAll(".nav-tab").forEach((tab) => {
 
 archiveSearch.addEventListener("input", renderDivisionOneContests);
 archiveYear.addEventListener("change", renderDivisionOneContests);
+archiveCompletionFilter.addEventListener("change", renderDivisionOneContests);
 archiveHandleForm.addEventListener("submit", (event) => {
 	event.preventDefault();
 	search(archiveHandleInput.value);

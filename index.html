@@ -100,6 +100,7 @@
 			<div class="archive-toolbar">
 				<label class="archive-search"><span aria-hidden="true">⌕</span><span class="sr-only">Search contests</span><input id="archive-search" type="search" placeholder="Search contest names" autocomplete="off" /></label>
 				<label class="year-filter"><span>YEAR</span><select id="archive-year"><option value="all">All years</option></select></label>
+				<label class="completion-filter"><span>STATUS</span><select id="archive-completion-filter" disabled><option value="all">All contests</option><option value="done">Done</option><option value="not-done">Not done</option></select></label>
 				<div class="archive-count" id="archive-count" role="status" aria-live="polite">Loading contests...</div>
 			</div>
 			<form class="archive-handle-form" id="archive-handle-form">
@@ -108,7 +109,7 @@
 				<span class="archive-handle-status" id="archive-handle-status" role="status" aria-live="polite">Enter a handle to mark contests done.</span>
 			</form>
 			<div class="archive-table-shell">
-				<table class="archive-table"><thead><tr><th>CONTEST</th><th>DATE (UTC)</th><th>TYPE</th><th>RATING</th><th>HANDLE STATUS</th></tr></thead><tbody id="archive-rows"></tbody></table>
+				<table class="archive-table"><thead><tr><th>#</th><th>CONTEST</th><th>DATE (UTC)</th><th>TYPE</th><th>RATING</th><th>HANDLE STATUS</th></tr></thead><tbody id="archive-rows"></tbody></table>
 				<div class="archive-state" id="archive-state" hidden></div>
 			</div>
 			<p class="archive-footnote">Source: Codeforces public contest API. Includes all Div. 1 contest start times before 2024-01-01 UTC.</p>

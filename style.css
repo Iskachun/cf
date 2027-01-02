@@ -147,6 +147,10 @@ td a:hover { text-decoration: underline; }
 .year-filter { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 9px; border: 1px solid #c8d0d8; background: #fff; }
 .year-filter span { color: #777; font-family: var(--mono); font-size: 9px; }
 .year-filter select { border: 0; outline: 0; background: #fff; color: var(--ink); font-size: 12px; }
+.completion-filter { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 9px; border: 1px solid #c8d0d8; background: #fff; }
+.completion-filter span { color: #777; font-family: var(--mono); font-size: 9px; }
+.completion-filter select { border: 0; outline: 0; background: #fff; color: var(--ink); font-size: 12px; }
+.completion-filter select:disabled { color: #929ba3; }
 .archive-count { margin-left: auto; color: var(--muted); font-family: var(--mono); font-size: 10px; }
 .archive-handle-form { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 0 0 14px; }
 .archive-handle-search { width: min(330px, 100%); height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid #c8d0d8; background: #fff; }
@@ -159,7 +163,8 @@ td a:hover { text-decoration: underline; }
 .archive-table { min-width: 550px; }
 .archive-table th { padding-top: 12px; padding-bottom: 12px; }
 .archive-table td { padding-top: 10px; padding-bottom: 10px; }
-.archive-table td:first-child { width: 72%; max-width: none; }
+.archive-table td:nth-child(2) { width: 72%; max-width: none; }
+.archive-table td.archive-number { width: 1%; color: #8a949d; font-family: var(--mono); font-size: 10px; text-align: right; }
 .archive-table td a { font-size: 12px; }
 .archive-table tbody tr:nth-child(even) { background: #fafbfc; }
 .archive-table tbody tr:hover { background: #eef5fb; }
