@@ -15,8 +15,13 @@ const archiveCount = document.querySelector("#archive-count");
 const archiveState = document.querySelector("#archive-state");
 const archiveSearch = document.querySelector("#archive-search");
 const archiveYear = document.querySelector("#archive-year");
+const archiveHandleForm = document.querySelector("#archive-handle-form");
+const archiveHandleInput = document.querySelector("#archive-handle");
+const archiveHandleButton = document.querySelector("#archive-handle-button");
+const archiveHandleStatus = document.querySelector("#archive-handle-status");
 let activeVirtualRecords = [];
 let divisionOneContests = null;
+let archiveDoneContestIds = null;
 
 const archiveEnd = Date.UTC(2024, 0, 1) / 1000;
 const virtualRatingStart = 1500;
@@ -123,12 +128,72 @@ function renderDivisionOneContests() {
 		const date = new Date(contest.startTimeSeconds * 1000);
 		const dateText = date.toISOString().slice(0, 10);
 		const year = date.getUTCFullYear();
+		const unrated = /\bunrated\b/i.test(contest.name);
+		const handleDone = archiveDoneContestIds?.has(contest.id);
+		const ratingStatus = unrated ? "Unrated" : "Rated";
+		const handleStatus = archiveDoneContestIds === null ? "Add handle" : handleDone ? "Done" : "Not done";
 		return `<tr>
 			<td><a href="https://codeforces.com/contest/${encodeURIComponent(contest.id)}" target="_blank" rel="noreferrer">${escapeHtml(contest.name)}</a></td>
 			<td>${dateText}</td>
 			<td><span class="contest-type">${escapeHtml(contest.type || "CF")}</span><span class="contest-year">${year}</span></td>
+			<td><span class="archive-badge ${unrated ? "unrated" : "rated"}" title="${unrated ? "Contest title marks it as unrated" : "Contest is not marked unrated"}">${ratingStatus}</span></td>
+			<td><span class="archive-badge ${archiveDoneContestIds === null ? "pending" : handleDone ? "done" : "not-done"}">${handleStatus}</span></td>
 		</tr>`;
 	}).join("");
+}
+
+async function scanVirtualContestIds(handle, onProgress) {
+	const contestIds = new Set();
+	let from = 1;
+	let scannedCount = 0;
+	while (true) {
+		const page = await getApiResult("user.status", {
+			handle,
+			from: String(from),
+			count: String(virtualSubmissionPageSize),
+		});
+		if (!page.length) break;
+		scannedCount += page.length;
+		for (const submission of page) {
+			if (submission.author?.participantType === "VIRTUAL" && submission.contestId) contestIds.add(submission.contestId);
+		}
+		onProgress(scannedCount);
+		if (page.length < virtualSubmissionPageSize) break;
+		from += page.length;
+	}
+	return { contestIds, scannedCount };
+}
+
+async function checkArchiveHandle(handle) {
+	const query = handle.trim();
+	if (!query) {
+		archiveHandleInput.focus();
+		return;
+	}
+	archiveHandleButton.disabled = true;
+	archiveHandleStatus.textContent = "Validating handle...";
+	archiveDoneContestIds = null;
+	renderDivisionOneContests();
+	try {
+		const users = await getApiResult("user.info", { handles: query });
+		const canonicalHandle = users[0].handle;
+		const { contestIds, scannedCount } = await scanVirtualContestIds(canonicalHandle, (count) => {
+			archiveHandleStatus.textContent = `Checking virtual submissions · ${count.toLocaleString()} scanned...`;
+		});
+		archiveDoneContestIds = contestIds;
+		const archiveDoneCount = divisionOneContests.filter((contest) => contestIds.has(contest.id)).length;
+		archiveHandleStatus.textContent = `${canonicalHandle}: checked ${scannedCount.toLocaleString()} submissions; ${archiveDoneCount} of ${contestIds.size} virtual contests are in this archive.`;
+		renderDivisionOneContests();
+	} catch (error) {
+		archiveHandleStatus.textContent = /not found|not exist/i.test(error.message)
+			? `No Codeforces user found for "${query}".`
+			: error instanceof TypeError
+				? "Could not reach the Codeforces API. Check your connection and try again."
+				: error.message;
+		renderDivisionOneContests();
+	} finally {
+		archiveHandleButton.disabled = false;
+	}
 }
 
 async function loadDivisionOneContests() {
@@ -681,6 +746,10 @@ document.querySelectorAll(".nav-tab").forEach((tab) => {
 
 archiveSearch.addEventListener("input", renderDivisionOneContests);
 archiveYear.addEventListener("change", renderDivisionOneContests);
+archiveHandleForm.addEventListener("submit", (event) => {
+	event.preventDefault();
+	checkArchiveHandle(archiveHandleInput.value);
+});
 
 document.querySelectorAll("[data-example]").forEach((button) => {
 	button.addEventListener("click", () => {

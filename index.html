@@ -40,7 +40,7 @@
 					<input id="handle-input" name="handle" type="text" placeholder="Enter a Codeforces handle" autocomplete="off" autocapitalize="none" spellcheck="false" required />
 					<button type="submit" id="search-button"><span>Explore profile</span><span class="button-arrow" aria-hidden="true">↗</span></button>
 				</form>
-				<div class="search-meta"><span>EXAMPLES:</span><button class="example-button" type="button" data-example="tourist">tourist</button><span class="meta-separator">|</span><button class="example-button" type="button" data-example="Benq">Benq</button><span class="meta-spacer"></span><span class="api-note"><span class="api-dot"></span> LIVE DATA FROM CODEFORCES API</span></div>
+				<div class="search-meta"><span>EXAMPLES:</span><button class="example-button" type="button" data-example="timmyfeng">timmyfeng</button><span class="meta-separator">|</span><button class="example-button" type="button" data-example="krk">krk</button><span class="meta-separator">|</span><button class="example-button" type="button" data-example="k1r1t0">k1r1t0</button><span class="meta-separator">|</span><button class="example-button" type="button" data-example="hellofrommars">hellofrommars</button><span class="meta-spacer"></span><span class="api-note"><span class="api-dot"></span> LIVE DATA FROM CODEFORCES API</span></div>
 				<p class="search-message" id="search-message" role="status" aria-live="polite"></p>
 			</section>
 
@@ -67,7 +67,6 @@
 					<div><span class="section-kicker">01 / VIRTUAL CONTESTS</span><h2>Virtual rating</h2></div>
 					<div class="virtual-rating-heading-summary"><span class="virtual-current-rating" id="virtual-current-rating">1500</span><span class="virtual-rank-name" id="virtual-rank-name">Newbie</span><span class="section-detail" id="virtual-rating-summary">0 runs · starts at 1500</span></div>
 				</div>
-				<p class="virtual-explanation">Unofficial estimate: rank is approximated from accepted problems against official standings, then performance is inferred from rated contestants. Rating change = (performance − previous virtual rating) / 4, rounded to the nearest integer.</p>
 				<div class="virtual-sync-status" id="virtual-sync-status" role="status" aria-live="polite">Virtual runs are checked when you look up a profile.</div>
 				<div class="chart-panel">
 					<div class="chart-legend"><span class="legend-mark virtual-rating-mark"></span> RATING <span class="performance-legend-mark"></span> PERFORMANCE <span class="chart-spacer"></span><span>START 1500</span></div>
@@ -98,8 +97,13 @@
 				<label class="year-filter"><span>YEAR</span><select id="archive-year"><option value="all">All years</option></select></label>
 				<div class="archive-count" id="archive-count" role="status" aria-live="polite">Loading contests...</div>
 			</div>
+			<form class="archive-handle-form" id="archive-handle-form">
+				<label class="archive-handle-search"><span>@</span><span class="sr-only">Check contests completed by handle</span><input id="archive-handle" type="text" placeholder="Check a handle's virtual contests" autocomplete="off" autocapitalize="none" spellcheck="false" /></label>
+				<button type="submit" id="archive-handle-button">Check handle</button>
+				<span class="archive-handle-status" id="archive-handle-status" role="status" aria-live="polite">Enter a handle to mark contests done.</span>
+			</form>
 			<div class="archive-table-shell">
-				<table class="archive-table"><thead><tr><th>CONTEST</th><th>DATE (UTC)</th><th>TYPE</th></tr></thead><tbody id="archive-rows"></tbody></table>
+				<table class="archive-table"><thead><tr><th>CONTEST</th><th>DATE (UTC)</th><th>TYPE</th><th>RATING</th><th>HANDLE STATUS</th></tr></thead><tbody id="archive-rows"></tbody></table>
 				<div class="archive-state" id="archive-state" hidden></div>
 			</div>
 			<p class="archive-footnote">Source: Codeforces public contest API. Includes all Div. 1 contest start times before 2024-01-01 UTC.</p>
