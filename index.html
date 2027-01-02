@@ -37,7 +37,7 @@
 				<form class="search-form" id="search-form">
 					<label class="sr-only" for="handle-input">Codeforces username</label>
 					<span class="input-prefix" aria-hidden="true">@</span>
-					<input id="handle-input" name="handle" type="text" placeholder="Enter a Codeforces handle" autocomplete="off" autocapitalize="none" spellcheck="false" required />
+					<input id="handle-input" name="handle" type="text" placeholder="Enter a Codeforces handle" autocomplete="on" autocapitalize="none" spellcheck="false" list="recent-handles" required />
 					<button type="submit" id="search-button"><span>Explore profile</span><span class="button-arrow" aria-hidden="true">↗</span></button>
 				</form>
 				<div class="search-meta"><span>EXAMPLES:</span><button class="example-button" type="button" data-example="timmyfeng">timmyfeng</button><span class="meta-separator">|</span><button class="example-button" type="button" data-example="krk">krk</button><span class="meta-separator">|</span><button class="example-button" type="button" data-example="k1r1t0">k1r1t0</button><span class="meta-separator">|</span><button class="example-button" type="button" data-example="hellofrommars">hellofrommars</button><span class="meta-spacer"></span><span class="api-note"><span class="api-dot"></span> LIVE DATA FROM CODEFORCES API</span></div>
@@ -65,7 +65,7 @@
 			</section>
 
 			<section class="profile" id="profile-panel" hidden>
-				<div class="virtual-handle"><span class="section-kicker">HANDLE</span><h2 id="profile-handle"></h2></div>
+				<div class="virtual-handle"><span class="section-kicker">HANDLE</span><a id="profile-handle-link" href="#" target="_blank" rel="noreferrer"><h2 id="profile-handle"></h2></a></div>
 
 				<div class="section-heading virtual-heading">
 					<div><span class="section-kicker">VIRTUAL CONTEST</span><h2>Div 1 pre-AI Codeforces rating</h2></div>
@@ -103,7 +103,7 @@
 				<div class="archive-count" id="archive-count" role="status" aria-live="polite">Loading contests...</div>
 			</div>
 			<form class="archive-handle-form" id="archive-handle-form">
-				<label class="archive-handle-search"><span>@</span><span class="sr-only">Check contests completed by handle</span><input id="archive-handle" type="text" placeholder="Check a handle's virtual contests" autocomplete="off" autocapitalize="none" spellcheck="false" /></label>
+				<label class="archive-handle-search"><span>@</span><span class="sr-only">Check contests completed by handle</span><input id="archive-handle" type="text" placeholder="Check a handle's virtual contests" autocomplete="on" autocapitalize="none" spellcheck="false" list="recent-handles" /></label>
 				<button type="submit" id="archive-handle-button">Check handle</button>
 				<span class="archive-handle-status" id="archive-handle-status" role="status" aria-live="polite">Enter a handle to mark contests done.</span>
 			</form>
@@ -113,8 +113,9 @@
 			</div>
 			<p class="archive-footnote">Source: Codeforces public contest API. Includes all Div. 1 contest start times before 2024-01-01 UTC.</p>
 		</section>
+		<datalist id="recent-handles"></datalist>
 
-			<footer class="site-footer"><span>CF SCOPE <span class="footer-dot">·</span> AN INDEPENDENT PROFILE EXPLORER</span><span>DATA IS PUBLICLY AVAILABLE THROUGH THE CODEFORCES API</span></footer>
+			<footer class="site-footer"><span>CF SCOPE <span class="footer-dot">·</span> AN INDEPENDENT PROFILE EXPLORER</span><span>Credits: Codeforces API · 1.1.2027</span></footer>
 		</main>
 	</body>
 </html>

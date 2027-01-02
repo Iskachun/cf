@@ -19,9 +19,12 @@ const archiveHandleForm = document.querySelector("#archive-handle-form");
 const archiveHandleInput = document.querySelector("#archive-handle");
 const archiveHandleButton = document.querySelector("#archive-handle-button");
 const archiveHandleStatus = document.querySelector("#archive-handle-status");
+const recentHandlesList = document.querySelector("#recent-handles");
 let activeVirtualRecords = [];
 let divisionOneContests = null;
 let archiveDoneContestIds = null;
+let archiveDoneHandle = null;
+let archiveScannedSubmissionCount = 0;
 
 const archiveEnd = Date.UTC(2024, 0, 1) / 1000;
 const virtualRatingStart = 1500;
@@ -62,6 +65,43 @@ function escapeHtml(value) {
 function formatDate(timestamp, options = { year: "numeric", month: "short", day: "numeric" }) {
 	if (!timestamp) return "-";
 	return new Intl.DateTimeFormat(undefined, options).format(new Date(timestamp * 1000));
+}
+
+function loadRecentHandles() {
+	try {
+		const handles = JSON.parse(localStorage.getItem("cf-scope-recent-handles") || "[]");
+		return Array.isArray(handles) ? handles.filter((handle) => typeof handle === "string") : [];
+	} catch {
+		return [];
+	}
+}
+
+function rememberHandle(handle) {
+	const normalized = handle.trim();
+	if (!normalized) return;
+	const handles = [normalized, ...loadRecentHandles().filter((item) => item.toLocaleLowerCase() !== normalized.toLocaleLowerCase())].slice(0, 10);
+	try {
+		localStorage.setItem("cf-scope-recent-handles", JSON.stringify(handles));
+	} catch {
+		return;
+	}
+	recentHandlesList.replaceChildren(...handles.map((item) => {
+		const option = document.createElement("option");
+		option.value = item;
+		return option;
+	}));
+}
+
+function syncHandleInputs(source, value) {
+	const target = source === input ? archiveHandleInput : input;
+	source.value = value;
+	target.value = value;
+	if (archiveDoneHandle?.toLocaleLowerCase() !== value.trim().toLocaleLowerCase()) {
+		archiveDoneHandle = null;
+		archiveDoneContestIds = null;
+		archiveHandleStatus.textContent = "Submit a handle to mark its virtual contests.";
+		renderDivisionOneContests();
+	}
 }
 
 async function getApiResult(method, parameters) {
@@ -107,6 +147,9 @@ function showView(view) {
 		tab.setAttribute("aria-pressed", String(active));
 	});
 	if (showArchive) loadDivisionOneContests();
+	else if (!profilePanel.hidden && activeVirtualRecords.length) {
+		requestAnimationFrame(() => drawVirtualRatingChart(activeVirtualRecords));
+	}
 }
 
 function renderDivisionOneContests() {
@@ -120,6 +163,10 @@ function renderDivisionOneContests() {
 	archiveCount.textContent = `${filtered.length.toLocaleString()} of ${divisionOneContests.length.toLocaleString()} contests`;
 	archiveState.hidden = filtered.length > 0;
 	archiveRows.innerHTML = "";
+	if (archiveDoneHandle && archiveDoneContestIds) {
+		const doneCount = divisionOneContests.filter((contest) => archiveDoneContestIds.has(contest.id)).length;
+		archiveHandleStatus.textContent = `${archiveDoneHandle}: checked ${archiveScannedSubmissionCount.toLocaleString()} submissions; ${doneCount} virtual contests are in this archive.`;
+	}
 	if (!filtered.length) {
 		archiveState.textContent = "No Division 1 contests match these filters.";
 		return;
@@ -129,10 +176,11 @@ function renderDivisionOneContests() {
 		const dateText = date.toISOString().slice(0, 10);
 		const year = date.getUTCFullYear();
 		const unrated = /\bunrated\b/i.test(contest.name);
-		const handleDone = archiveDoneContestIds?.has(contest.id);
+		const hasCurrentHandle = archiveDoneContestIds !== null && archiveDoneHandle?.toLocaleLowerCase() === archiveHandleInput.value.trim().toLocaleLowerCase();
+		const handleDone = hasCurrentHandle && archiveDoneContestIds.has(contest.id);
 		const ratingStatus = unrated ? "Unrated" : "Rated";
-		const handleStatus = archiveDoneContestIds === null ? "Add handle" : handleDone ? "Done" : "Not done";
-		return `<tr>
+		const handleStatus = !hasCurrentHandle ? "Add handle" : handleDone ? "Done" : "Not done";
+		return `<tr class="${handleDone ? "archive-row-done" : ""}">
 			<td><a href="https://codeforces.com/contest/${encodeURIComponent(contest.id)}" target="_blank" rel="noreferrer">${escapeHtml(contest.name)}</a></td>
 			<td>${dateText}</td>
 			<td><span class="contest-type">${escapeHtml(contest.type || "CF")}</span><span class="contest-year">${year}</span></td>
@@ -142,58 +190,36 @@ function renderDivisionOneContests() {
 	}).join("");
 }
 
-async function scanVirtualContestIds(handle, onProgress) {
-	const contestIds = new Set();
-	let from = 1;
-	let scannedCount = 0;
-	while (true) {
-		const page = await getApiResult("user.status", {
-			handle,
-			from: String(from),
-			count: String(virtualSubmissionPageSize),
-		});
-		if (!page.length) break;
-		scannedCount += page.length;
-		for (const submission of page) {
-			if (submission.author?.participantType === "VIRTUAL" && submission.contestId) contestIds.add(submission.contestId);
-		}
-		onProgress(scannedCount);
-		if (page.length < virtualSubmissionPageSize) break;
-		from += page.length;
-	}
-	return { contestIds, scannedCount };
+function archiveVirtualContestKey(handle) {
+	return `cf-scope-archive-virtual-contests:${handle.toLocaleLowerCase()}`;
 }
 
-async function checkArchiveHandle(handle) {
-	const query = handle.trim();
-	if (!query) {
-		archiveHandleInput.focus();
-		return;
-	}
-	archiveHandleButton.disabled = true;
-	archiveHandleStatus.textContent = "Validating handle...";
-	archiveDoneContestIds = null;
-	renderDivisionOneContests();
+function loadArchiveVirtualContestIds(handle) {
 	try {
-		const users = await getApiResult("user.info", { handles: query });
-		const canonicalHandle = users[0].handle;
-		const { contestIds, scannedCount } = await scanVirtualContestIds(canonicalHandle, (count) => {
-			archiveHandleStatus.textContent = `Checking virtual submissions · ${count.toLocaleString()} scanned...`;
-		});
-		archiveDoneContestIds = contestIds;
-		const archiveDoneCount = divisionOneContests.filter((contest) => contestIds.has(contest.id)).length;
-		archiveHandleStatus.textContent = `${canonicalHandle}: checked ${scannedCount.toLocaleString()} submissions; ${archiveDoneCount} of ${contestIds.size} virtual contests are in this archive.`;
-		renderDivisionOneContests();
-	} catch (error) {
-		archiveHandleStatus.textContent = /not found|not exist/i.test(error.message)
-			? `No Codeforces user found for "${query}".`
-			: error instanceof TypeError
-				? "Could not reach the Codeforces API. Check your connection and try again."
-				: error.message;
-		renderDivisionOneContests();
-	} finally {
-		archiveHandleButton.disabled = false;
+		const saved = JSON.parse(localStorage.getItem(archiveVirtualContestKey(handle)) || "null");
+		return Array.isArray(saved) ? new Set(saved) : null;
+	} catch {
+		return null;
 	}
+}
+
+function saveArchiveVirtualContestIds(handle, contestIds) {
+	try {
+		localStorage.setItem(archiveVirtualContestKey(handle), JSON.stringify([...contestIds]));
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+function updateArchiveParticipation(handle, contestIds, scannedCount) {
+	archiveDoneHandle = handle;
+	archiveDoneContestIds = contestIds;
+	archiveScannedSubmissionCount = scannedCount;
+	const archiveDoneCount = divisionOneContests?.filter((contest) => contestIds.has(contest.id)).length ?? 0;
+	const saved = saveArchiveVirtualContestIds(handle, contestIds);
+	archiveHandleStatus.textContent = `${handle}: checked ${scannedCount.toLocaleString()} submissions; ${archiveDoneCount} virtual contests are in this archive.${saved ? "" : " Could not save this result in the browser."}`;
+	renderDivisionOneContests();
 }
 
 async function loadDivisionOneContests() {
@@ -231,6 +257,9 @@ function setLoading(loading) {
 	searchButton.querySelector("span:first-child").textContent = loading ? "Loading profile" : "Explore profile";
 	searchButton.querySelector(".button-arrow").textContent = loading ? "..." : "↗";
 	input.disabled = loading;
+	archiveHandleInput.disabled = loading;
+	archiveHandleButton.disabled = loading;
+	archiveHandleButton.textContent = loading ? "Looking up..." : "Look up both";
 }
 
 function setMessage(text, kind = "error") {
@@ -240,6 +269,7 @@ function setMessage(text, kind = "error") {
 
 function renderProfile(handle) {
 	document.querySelector("#profile-handle").textContent = handle;
+	document.querySelector("#profile-handle-link").href = `https://codeforces.com/profile/${encodeURIComponent(handle)}`;
 	welcomePanel.hidden = true;
 	profilePanel.hidden = false;
 	renderVirtualRating(handle, loadVirtualRecords(handle), "Scanning full submission history...");
@@ -291,8 +321,8 @@ function saveVirtualCheckpoint(handle, timestamp) {
 	}
 }
 
-async function scanVirtualSubmissions(handle, onProgress) {
-	const checkpoint = loadVirtualCheckpoint(handle);
+async function scanVirtualSubmissions(handle, onProgress, forceFullHistory = false) {
+	const checkpoint = forceFullHistory ? null : loadVirtualCheckpoint(handle);
 	const virtualSubmissions = [];
 	let from = 1;
 	let scannedCount = 0;
@@ -590,9 +620,15 @@ async function syncVirtualRating(handle) {
 	let records = loadVirtualRecords(handle);
 	renderVirtualRating(handle, records, "Scanning full submission history...");
 	try {
+		const savedArchiveIds = loadArchiveVirtualContestIds(handle);
 		const { submissions, scannedCount } = await scanVirtualSubmissions(handle, (count) => {
 			renderVirtualRating(handle, records, `Scanning submissions · ${count.toLocaleString()} checked...`);
-		});
+		}, savedArchiveIds === null);
+		const archiveIds = savedArchiveIds || new Set();
+		for (const submission of submissions) {
+			if (submission.author?.participantType === "VIRTUAL" && submission.contestId) archiveIds.add(submission.contestId);
+		}
+		updateArchiveParticipation(handle, archiveIds, scannedCount);
 		const runs = new Map();
 		for (const submission of submissions) {
 		const party = submission.author;
@@ -613,13 +649,19 @@ async function syncVirtualRating(handle) {
 			.map((contest) => [contest.id, contest]));
 		const eligibleIds = new Set(eligibleContests.keys());
 		const previousRecordCount = records.length;
-		records = records.filter((record) => eligibleIds.has(Number(record.contestId)));
+		records = records.filter((record) => eligibleIds.has(Number(record.contestId)) && record.solved > 0);
 		if (records.length !== previousRecordCount) {
 			records = recalculateVirtualRatings(records);
 			saveVirtualRecords(handle, records);
 		}
-		const matchingRuns = [...runs.values()].filter((run) => eligibleContests.has(Number(run.contestId)));
+		const matchingRuns = [...runs.values()]
+			.filter((run) => eligibleContests.has(Number(run.contestId)))
+			.map((run) => ({ ...run, summary: summarizeVirtualRun(run.submissions) }))
+			.filter((run) => run.summary.solved > 0);
 		const virtualSubmissionCount = matchingRuns.reduce((count, run) => count + run.submissions.length, 0);
+		const previousEligibleRecords = records.length;
+		records = records.filter((record) => record.solved > 0);
+		if (records.length !== previousEligibleRecords) records = recalculateVirtualRatings(records);
 		if (!matchingRuns.length) {
 			renderVirtualRating(handle, records, `Scanned ${scannedCount.toLocaleString()} submissions; found no finished Div. 1 virtual runs before 2024.`);
 			return;
@@ -646,7 +688,7 @@ async function syncVirtualRating(handle) {
 				]);
 				const standings = standingsResult.status === "fulfilled" ? standingsResult.value : null;
 				const ratingChanges = ratingChangesResult.status === "fulfilled" ? ratingChangesResult.value : null;
-				const runSummary = summarizeVirtualRun(run.submissions);
+				const runSummary = run.summary;
 				const estimatedRank = standings ? estimateVirtualRank(runSummary, standings) : null;
 				const performance = standings && ratingChanges ? estimateVirtualPerformance(estimatedRank, ratingChanges) : null;
 				const unavailableReason = !standings
@@ -673,7 +715,7 @@ async function syncVirtualRating(handle) {
 				if (performance === null) unavailable++;
 				added++;
 			} catch {
-				const runSummary = summarizeVirtualRun(run.submissions);
+				const runSummary = run.summary;
 				const record = {
 					id: run.id,
 					contestId: run.contestId,
@@ -717,6 +759,8 @@ async function search(handle) {
 
 	try {
 		const user = await getApiResult("user.info", { handles: normalizedHandle });
+		rememberHandle(user[0].handle);
+		syncHandleInputs(input, user[0].handle);
 		renderProfile(user[0].handle);
 	} catch (error) {
 		profilePanel.hidden = true;
@@ -729,6 +773,7 @@ async function search(handle) {
 				? "Could not reach the Codeforces API. Check your connection and try again."
 				: error.message;
 		setMessage(errorMessage, "error");
+		if (!archiveView.hidden) archiveHandleStatus.textContent = errorMessage;
 	} finally {
 		setLoading(false);
 	}
@@ -748,15 +793,25 @@ archiveSearch.addEventListener("input", renderDivisionOneContests);
 archiveYear.addEventListener("change", renderDivisionOneContests);
 archiveHandleForm.addEventListener("submit", (event) => {
 	event.preventDefault();
-	checkArchiveHandle(archiveHandleInput.value);
+	search(archiveHandleInput.value);
 });
+
+input.addEventListener("input", () => syncHandleInputs(input, input.value));
+archiveHandleInput.addEventListener("input", () => syncHandleInputs(archiveHandleInput, archiveHandleInput.value));
 
 document.querySelectorAll("[data-example]").forEach((button) => {
 	button.addEventListener("click", () => {
 		input.value = button.dataset.example;
+		syncHandleInputs(input, input.value);
 		search(button.dataset.example);
 	});
 });
+
+recentHandlesList.replaceChildren(...loadRecentHandles().map((handle) => {
+	const option = document.createElement("option");
+	option.value = handle;
+	return option;
+}));
 
 virtualChartCanvas.addEventListener("pointermove", showVirtualChartTooltip);
 virtualChartCanvas.addEventListener("pointerleave", () => { virtualChartTooltip.hidden = true; });

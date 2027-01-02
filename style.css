@@ -95,6 +95,8 @@ h1 span { color: var(--green); }
 @keyframes appear { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
 .virtual-handle { padding: 24px 0 8px; }
 .virtual-handle h2 { margin: 5px 0 0; color: var(--ink); font-size: 22px; }
+.virtual-handle a { text-decoration: none; }
+.virtual-handle a:hover h2 { color: var(--green); text-decoration: underline; }
 .section-heading { display: flex; align-items: end; justify-content: space-between; margin: 30px 0 13px; }
 .section-kicker { color: var(--green); font-size: 9px; }
 .section-heading h2 { margin: 5px 0 0; font-size: 21px; font-weight: 700; letter-spacing: 0; }
@@ -161,6 +163,8 @@ td a:hover { text-decoration: underline; }
 .archive-table td a { font-size: 12px; }
 .archive-table tbody tr:nth-child(even) { background: #fafbfc; }
 .archive-table tbody tr:hover { background: #eef5fb; }
+.archive-table tbody tr.archive-row-done { background: #edf7ef; }
+.archive-table tbody tr.archive-row-done:hover { background: #e1f1e5; }
 .contest-type { display: inline-block; min-width: 35px; color: #777; font-family: var(--mono); font-size: 10px; }
 .contest-year { margin-left: 9px; color: #999; font-family: var(--mono); font-size: 10px; }
 .archive-badge { display: inline-block; padding: 3px 7px; border: 1px solid #d6dce2; color: #5d6872; font-size: 10px; white-space: nowrap; }
